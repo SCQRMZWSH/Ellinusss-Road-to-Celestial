@@ -2,12 +2,13 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<title>厄凛娜斯的成神之路 · 4.21</title>
+<title>厄凛娜斯的成神之路 · 5.0</title>
 <style>
   /* ============================================================
      CSS 样式
      ============================================================ */
   * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { overflow-x: hidden; }/* ★ 防止新手引导遮罩超宽撑出横向滚动条 */
 
   body {
     background: #0a0610;
@@ -17,6 +18,7 @@
     display: flex;
     justify-content: center;
     padding: 20px;
+    position: relative;   /* ★ 新手引导第二步的 absolute 盖板相对 body 定位 */
   }
 
   #game {
@@ -101,6 +103,11 @@
     0%, 100% { background: #2a1040; border-color: #6a3a9a; color: #d8c8e8; }
     50% { background: #4a3a00; border-color: #ffcc00; color: #ffe566; }
   }
+  /* ★ 新手引导第5/8步：对应 TAB 闪烁（不加徽章） */
+  #tabbar button.starter-step-blink {
+    animation: tutorialBlink 2s ease-in-out infinite;
+  }
+  /* 教程按钮闪烁提示（循环） */
   #btn-tutorial.blink {
     animation: tutorialBlink 2s ease-in-out infinite;
   }
@@ -280,6 +287,28 @@
     color: #a87ad8;
     font-size: 11px;
     margin-left: 8px;
+  }
+  /* ★ 5.0.30 升级按钮左上角编号 */
+  button[data-upnum] {
+    position: relative;
+    overflow: visible;
+    padding-left: 28px;
+  }
+  button[data-upnum]::before {
+    content: attr(data-upnum);
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    background: #1a0a2a;
+    border: 1px solid #6a3a9a;
+    border-radius: 4px;
+    color: #c89ae8;
+    font-size: 10px;
+    padding: 0 4px;
+    line-height: 16px;
+    min-width: 16px;
+    text-align: center;
+    pointer-events: none;
   }
 
   /* 绿色底的升级按钮（伤残秘境） */
@@ -942,10 +971,10 @@
   <!-- TAB 切换栏 -->
   <div id="tabbar">
     <button class="tab-btn active" data-tab="battle">战斗</button>
-    <button class="tab-btn" data-tab="upgrade">升级</button>
+    <button class="tab-btn" id="tabbtn-upgrade" data-tab="upgrade">升级</button>
     <button class="tab-btn hidden" id="tabbtn-weaving" data-tab="weaving">织线</button>
     <button class="tab-btn hidden" id="tabbtn-disability" data-tab="disability">伤残秘境</button>
-    <button class="tab-btn" data-tab="achievement">成就</button>
+    <button class="tab-btn" id="tabbtn-achievement" data-tab="achievement">成就</button>
     <button class="tab-btn" data-tab="story">剧情回顾</button>
     <button class="tab-btn" data-tab="options">选项</button>
   </div>
@@ -963,6 +992,8 @@
           <div class="stat" id="row-disability-lv" style="display:none;"><span>伤残等级</span><span id="s-disability-lv">Lv.0/100</span></div>
           <div class="stat" id="row-disability-value" style="display:none;"><span>伤残值</span><span id="s-disability-value">0/0</span></div>
           <div class="stat" id="row-disability-degree" style="display:none;"><span>伤残程度</span><span id="s-disability-degree">0→+0%</span></div>
+          <div class="stat" id="youshouPactRow" style="display:none;"><span>游守恢复</span><span id="youshouPactVal">—</span></div>
+          <div class="stat" id="bumieReviveRow" style="display:none;"><span>复生值</span><span id="bumieReviveVal">0 / 0</span></div>
 
           <div style="margin-top:10px;padding-top:8px;border-top:1px solid #2a1540;">
             <div style="font-size:13px;color:#ff6ad5;margin-bottom:6px;">技能</div>
@@ -990,7 +1021,7 @@
               <div class="stat"><span>引导概率</span><span id="yy-proc">20%</span><span id="yy-proc-status" style="color:#d58a8a;margin-left:6px;">✖</span></div>
               <button id="btn-switch-yuanyin" style="text-align:center;margin-top:6px;display:none;">切换普通攻击至【怨引】，这会重置普通攻击的攻击间隔。</button>
             </div>
-            <div id="skill-xienian" style="background:#0a0610;border:1px solid #4a2a6a;border-radius:6px;padding:10px;display:none;">
+            <div id="skill-xienian" style="background:#0a0610;border:1px solid #4a2a6a;border-radius:6px;padding:10px;margin-bottom:6px;display:none;">
               <div style="font-size:13px;color:#ff6ad5;margin-bottom:6px;">魔神技【邪念无伤】</div>
               <div id="xienian-desc" style="font-size:11px;color:#8a7a9a;line-height:1.6;margin-bottom:8px;"></div>
               <div id="xienian-extra" style="font-size:11px;color:#7a6a8a;font-style:italic;display:none;">
@@ -1028,6 +1059,33 @@
               <div class="stat" style="flex-wrap:wrap;"><span>剩余存在</span><span id="lotus-remain" style="text-align:right;word-break:break-all;">无</span></div>
               <button id="btn-release-lotus" style="text-align:center;margin-top:6px;">种下邪莲之种（后排）</button>
               <button id="btn-release-lotus-front" style="text-align:center;margin-top:6px;">种下邪莲之种（前排，承伤）</button>
+            </div>
+            <div id="skill-pact" style="background:#0a0610;border:1px solid #4a2a6a;border-radius:6px;padding:10px;margin-bottom:6px;display:none;">
+              <div style="font-size:13px;color:#ff6ad5;margin-bottom:6px;">魔神技【千年莲华之契】</div>
+              <div style="font-size:11px;color:#8a7a9a;line-height:1.6;margin-bottom:8px;">
+                <div style="margin-top:4px;">伤残造物、游守者、不灭者可以和厄凛娜斯签订契约，签订后厄凛娜斯立刻获得其提供的增益，但是签约的小兵将承受负面效果。</div>
+                <div style="margin-top:4px;">伤残造物→厄凛娜斯获得<span style="color:#6ad58a">签约伤残造物伤残等级之和10%</span>的伤残等级上限和<span style="color:#6ad58a">签约伤残造物伤残等级之和2%</span>额外伤残等级，但是契约者<span style="color:#d58a8a">伤残等级的正面效果-100%</span></div>
+                <div style="margin-top:4px;">游守者→厄凛娜斯获得<span style="color:#6ad58a">签约游守者人数×10</span>级伤残等级上限，厄凛娜斯及其召唤物每造成&厄凛娜斯本体每承受厄凛娜斯生命上限400%的伤害，厄凛娜斯立刻恢复<span style="color:#6ad58a">生命上限2%×签约游守者人数</span>点生命值（可以溢出生命上限，独立于游守者小兵自身的回血），但是契约者<span style="color:#d58a8a">攻击&受击回血（游守恢复）阈值×4</span></div>
+                <div style="margin-top:4px;">不灭者→厄凛娜斯获得<span style="color:#6ad58a">签约不灭者复生值上限之和50%</span>的伤残等级上限和其复生值的10%的复生值，但是契约者的<span style="color:#d58a8a">复生值转化率×2/15</span>。</div>
+                <div style="margin-top:4px;">签约提供的增益与签约小兵生死无关，只与雇佣且签约的数量/属性有关。</div>
+              </div>
+              <div style="display:flex;gap:8px;font-size:11px;">
+                <div style="flex:1;background:#12081e;border:1px solid #2a1540;border-radius:4px;padding:6px;">
+                  <div style="color:#6ad58a;margin-bottom:4px;">伤残造物</div>
+                  <div style="color:#9a8aaa;" id="pact-sc-info">0人</div>
+                  <div style="color:#6ad58a;" id="pact-sc-bonus">—</div>
+                </div>
+                <div style="flex:1;background:#12081e;border:1px solid #2a1540;border-radius:4px;padding:6px;">
+                  <div style="color:#6ad58a;margin-bottom:4px;">游守者</div>
+                  <div style="color:#9a8aaa;" id="pact-ys-info">0人</div>
+                  <div style="color:#6ad58a;" id="pact-ys-bonus">—</div>
+                </div>
+                <div style="flex:1;background:#12081e;border:1px solid #2a1540;border-radius:4px;padding:6px;">
+                  <div style="color:#6ad58a;margin-bottom:4px;">不灭者</div>
+                  <div style="color:#9a8aaa;" id="pact-bm-info">0人</div>
+                  <div style="color:#6ad58a;" id="pact-bm-bonus">—</div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -1097,9 +1155,15 @@
           <div style="height:20px;display:flex;border-radius:4px;overflow:hidden;margin-bottom:6px;background:#1a0a2a;">
             <div id="dpsBarPlayer" style="background:#6a2a8a;height:100%;width:0%;"></div>
             <div id="dpsBarLotus" style="background:#8a5a2a;height:100%;width:0%;"></div>
+            <div id="dpsBarSc" style="background:#0d4d0d;height:100%;width:0%;"></div>
+            <div id="dpsBarYs" style="background:#d58a8a;height:100%;width:0%;"></div>
+            <div id="dpsBarBm" style="background:#6ad58a;height:100%;width:0%;"></div>
           </div>
-          <div class="stat"><span style="color:#c86ad5;">厄凛娜斯输出</span><span id="dpsPlayer">0，0%</span></div>
-          <div class="stat"><span style="color:#d5a86a;">邪莲花输出</span><span id="dpsLotus">0，0%</span></div>
+          <div class="stat" style="flex-wrap:wrap;"><span style="color:#c86ad5;">厄凛娜斯输出</span><span id="dpsPlayer" style="text-align:right;word-break:break-all;font-size:11px;">0，0%</span></div>
+          <div class="stat" style="flex-wrap:wrap;"><span style="color:#d5a86a;">邪莲花输出</span><span id="dpsLotus" style="text-align:right;word-break:break-all;font-size:11px;">0，0%</span></div>
+          <div class="stat" id="dpsRowSc" style="flex-wrap:wrap;"><span style="color:#0d4d0d;">伤残造物小兵输出</span><span id="dpsSc" style="text-align:right;word-break:break-all;font-size:11px;">0，0%</span></div>
+          <div class="stat" id="dpsRowYs" style="flex-wrap:wrap;"><span style="color:#d58a8a;">游守者小兵输出</span><span id="dpsYs" style="text-align:right;word-break:break-all;font-size:11px;">0，0%</span></div>
+          <div class="stat" id="dpsRowBm" style="flex-wrap:wrap;"><span style="color:#6ad58a;">不灭者小兵输出</span><span id="dpsBm" style="text-align:right;word-break:break-all;font-size:11px;">0，0%</span></div>
         </div>
 
         <div class="panel">
@@ -1118,19 +1182,19 @@
     <div id="upgrade-single">
       <div class="panel">
         <h2>升级 · 萌生</h2>
-        <button id="up1">攻击力 +1 <span class="lvl" id="l1">Lv.0</span><span class="cost" id="c1">0</span>
+        <button id="up1" data-upnum="1">攻击力 +1 <span class="lvl" id="l1">Lv.0</span><span class="cost" id="c1">0</span>
           <span class="desc">价格：3000000 × 1.3^n</span></button>
-        <button id="up2">防御力 +1 <span class="lvl" id="l2">Lv.0</span><span class="cost" id="c2">0</span>
+        <button id="up2" data-upnum="2">防御力 +1 <span class="lvl" id="l2">Lv.0</span><span class="cost" id="c2">0</span>
           <span class="desc">价格：100000 × 3.1^n</span></button>
-        <button id="up3">生命值 +10 <span class="lvl" id="l3">Lv.0</span><span class="cost" id="c3">0</span>
+        <button id="up3" data-upnum="3">生命值 +10 <span class="lvl" id="l3">Lv.0</span><span class="cost" id="c3">0</span>
           <span class="desc">价格：100000 × 1.058^n</span></button>
-        <button id="up4">棘刺·间隔 -0.1s <span class="lvl" id="l4">Lv.0</span><span class="cost" id="c4">0</span>
+        <button id="up4" data-upnum="4">棘刺·间隔 -max(0.8(n^-0.547 - (n+1)^-0.547),0) <span class="lvl" id="l4">Lv.0</span><span class="cost" id="c4">0</span>
           <span class="desc">价格：100000 × 1.5^n，上限5次</span></button>
-        <button id="up5">棘刺·火力 +0.1 <span class="lvl" id="l5">Lv.0</span><span class="cost" id="c5">0</span>
+        <button id="up5" data-upnum="5">棘刺·火力 +0.1 <span class="lvl" id="l5">Lv.0</span><span class="cost" id="c5">0</span>
           <span class="desc">价格：100000 × 1.25^n，上限15次</span></button>
-        <button id="up6">快速休息 <span class="lvl" id="l6">Lv.0</span><span class="cost" id="c6">0</span>
+        <button id="up6" data-upnum="6">快速休息 <span class="lvl" id="l6">Lv.0</span><span class="cost" id="c6">0</span>
           <span class="desc">价格：100000 × 1.25^n，休息时每秒额外恢复 5% 生命值，上限 6 级</span></button>
-        <button id="up7" class="green-upgrade" style="display:none;">伤残秘境 <span class="lvl" id="l7">未购买</span><span class="cost" id="c7">1×10^7</span>
+        <button id="up7" data-upnum="7" class="green-upgrade" style="display:none;">伤残秘境 <span class="lvl" id="l7">未购买</span><span class="cost" id="c7">1×10^7</span>
           <span class="desc">欢迎来到伤残秘境。仅可购买一次。</span></button>
       </div>
     </div>
@@ -1140,67 +1204,67 @@
       <div class="col">
         <div class="panel">
           <h2>升级 · 萌生</h2>
-          <button id="up1b">攻击力 +1 <span class="lvl" id="l1b">Lv.0</span><span class="cost" id="c1b">0</span>
+          <button id="up1b" data-upnum="1">攻击力 +1 <span class="lvl" id="l1b">Lv.0</span><span class="cost" id="c1b">0</span>
             <span class="desc">价格：3000000 × 1.3^n</span></button>
-          <button id="up2b">防御力 +1 <span class="lvl" id="l2b">Lv.0</span><span class="cost" id="c2b">0</span>
+          <button id="up2b" data-upnum="2">防御力 +1 <span class="lvl" id="l2b">Lv.0</span><span class="cost" id="c2b">0</span>
             <span class="desc">价格：100000 × 3.1^n</span></button>
-          <button id="up3b">生命值 +10 <span class="lvl" id="l3b">Lv.0</span><span class="cost" id="c3b">0</span>
+          <button id="up3b" data-upnum="3">生命值 +10 <span class="lvl" id="l3b">Lv.0</span><span class="cost" id="c3b">0</span>
             <span class="desc">价格：100000 × 1.058^n</span></button>
-          <button id="up4b">棘刺·间隔 -0.1s <span class="lvl" id="l4b">Lv.0</span><span class="cost" id="c4b">0</span>
+          <button id="up4b" data-upnum="4">棘刺·间隔 -max(0.8(n^-0.547 - (n+1)^-0.547),0) <span class="lvl" id="l4b">Lv.0</span><span class="cost" id="c4b">0</span>
             <span class="desc">价格：100000 × 1.5^n，上限5次</span></button>
-          <button id="up5b">棘刺·火力 +0.1 <span class="lvl" id="l5b">Lv.0</span><span class="cost" id="c5b">0</span>
+          <button id="up5b" data-upnum="5">棘刺·火力 +0.1 <span class="lvl" id="l5b">Lv.0</span><span class="cost" id="c5b">0</span>
             <span class="desc">价格：100000 × 1.25^n，上限15次</span></button>
-          <button id="up6b">快速休息 <span class="lvl" id="l6b">Lv.0</span><span class="cost" id="c6b">0</span>
+          <button id="up6b" data-upnum="6">快速休息 <span class="lvl" id="l6b">Lv.0</span><span class="cost" id="c6b">0</span>
             <span class="desc">价格：100000 × 1.25^n，休息时每秒额外恢复 5% 生命值，上限 6 级</span></button>
-          <button id="up7b" class="green-upgrade" style="display:none;">伤残秘境 <span class="lvl" id="l7b">已购买</span><span class="cost" id="c7b">—</span>
+          <button id="up7b" data-upnum="7" class="green-upgrade" style="display:none;">伤残秘境 <span class="lvl" id="l7b">已购买</span><span class="cost" id="c7b">—</span>
             <span class="desc">已解锁伤残秘境。</span></button>
         </div>
         <div class="panel" id="panel-xie" style="display:none;">
           <h2>升级 · 邪茎</h2>
-          <button id="ux1" style="display:none;">伤残突破 <span class="lvl" id="lx1">Lv.0</span><span class="cost" id="cx1">0</span>
+          <button id="ux1" data-upnum="1" style="display:none;">伤残突破 <span class="lvl" id="lx1">Lv.0</span><span class="cost" id="cx1">0</span>
             <span class="desc">伤残等级 +10，包含当前等级和等级上限。上限4级。价格：10^(9+0.75n)</span></button>
-          <button id="ux2" style="display:none;">怨引 · 循环 <span class="lvl" id="lx2">Lv.0</span><span class="cost" id="cx2">0</span>
+          <button id="ux2" data-upnum="2" style="display:none;">怨引 · 循环 <span class="lvl" id="lx2">Lv.0</span><span class="cost" id="cx2">0</span>
             <span class="desc">【怨引】攻击间隔 -0.1s，上限8级。价格：(10^9)×1.25^n</span></button>
-          <button id="ux3" style="display:none;">怨引 · 神射 <span class="lvl" id="lx3">Lv.0</span><span class="cost" id="cx3">0</span>
+          <button id="ux3" data-upnum="3" style="display:none;">怨引 · 神射 <span class="lvl" id="lx3">Lv.0</span><span class="cost" id="cx3">0</span>
             <span class="desc">【怨引】攻击范围 +1m，上限15级。价格：(2.5×10^8)×2^n</span></button>
-          <button id="ux4" style="display:none;">怨引 · 滋养 <span class="lvl" id="lx4">Lv.0</span><span class="cost" id="cx4">0</span>
+          <button id="ux4" data-upnum="4" style="display:none;">怨引 · 滋养 <span class="lvl" id="lx4">Lv.0</span><span class="cost" id="cx4">0</span>
             <span class="desc">【怨引】引导所有邪莲花攻击概率 +5%，上限4级。价格：10^(9+n)</span></button>
-          <button id="ux5" style="display:none;">会心穿透 <span class="lvl" id="lx5">Lv.0</span><span class="cost" id="cx5">0</span>
+          <button id="ux5" data-upnum="5" style="display:none;">会心穿透 <span class="lvl" id="lx5">Lv.0</span><span class="cost" id="cx5">0</span>
             <span class="desc">每级使怪物防御力 -1，可以因此使怪物防御力降低至 0 以下。价格：(1.33×10^10)×11.4^n</span></button>
-          <button id="ux6" class="delexe-upgrade" style="display:none;">更邪修的休息 <span class="lvl" id="lx6">Lv.0</span><span class="cost" id="cx6">抹除者送你的</span>
-            <span class="desc">休息将不会恢复生命值。上限1级。在0级时购买会变为1级并生效，在1级时购买会变为0级并失效。</span></button>
-          <button id="ux7" style="display:none;">生命值 +100 <span class="lvl" id="lx7">Lv.0</span><span class="cost" id="cx7">0</span>
+          <button id="ux6" data-upnum="6" class="delexe-upgrade" style="display:none;">伤残造物 · 更邪修的休息 <span class="lvl" id="lx6">Lv.0</span><span class="cost" id="cx6">抹除者送你的</span>
+            <span class="desc">厄凛娜斯和伤残造物小兵（第四阶段解锁）休息将只会恢复至1点生命值。上限1级。在0级时购买会变为1级并生效，在1级时购买会变为0级并失效。</span></button>
+          <button id="ux7" data-upnum="7" style="display:none;">生命值 +100 <span class="lvl" id="lx7">Lv.0</span><span class="cost" id="cx7">0</span>
             <span class="desc">生命值 +100。价格：(3×10^9)×1.1^n</span></button>
-          <button id="ux8" style="display:none;">高能邪莲飞弹 <span class="lvl" id="lx8">Lv.0</span><span class="cost" id="cx8">0</span>
+          <button id="ux8" data-upnum="8" style="display:none;">高能邪莲飞弹 <span class="lvl" id="lx8">Lv.0</span><span class="cost" id="cx8">0</span>
             <span class="desc">独立效果，邪莲花攻击力 ×(1+等级×0.07)。价格：(10^9)×1.3^n</span></button>
-          <button id="ux9" class="delexe-upgrade" style="display:none;">萌生抹除 <span class="lvl" id="lx9">Lv.0</span><span class="cost" id="cx9">0</span>
+          <button id="ux9" data-upnum="9" class="delexe-upgrade" style="display:none;">萌生抹除 <span class="lvl" id="lx9">Lv.0</span><span class="cost" id="cx9">0</span>
             <span class="desc">1~3级：升级·萌生n的价格常数乘区开平方。4~6级：完全抹除升级·萌生(n-3)的常数乘区，升级·萌生(n-3)的常数乘区归一。价格：5×10^(10+(2n÷3))。注意：改价会追溯影响织线对历史峰值的重算。</span></button>
-          <button id="ux10" class="green-upgrade" style="display:none;">莲契地 <span class="lvl" id="lx10">未解锁</span><span class="cost" id="cx10">2×10^12</span>
+          <button id="ux10" data-upnum="10" class="green-upgrade" style="display:none;">莲契地 <span class="lvl" id="lx10">未解锁</span><span class="cost" id="cx10">2×10^12</span>
             <span class="desc">属于厄凛娜斯的，莲契地。仅可购买一次。购买后检查一下伤残秘境TAB。在第四阶段更新前没有任何作用。</span></button>
         </div>
       </div>
       <div class="col">
         <div class="panel">
           <h2>升级 · 残根</h2>
-          <button id="ur1" style="display:none;">时间抹除域 <span class="lvl" id="lr1">Lv.0</span><span class="cost" id="cr1">0</span>
+          <button id="ur1" data-upnum="1" style="display:none;">时间抹除域 <span class="lvl" id="lr1">Lv.0</span><span class="cost" id="cr1">0</span>
             <span class="desc">独立加成。双方伤害 ×1.2^等级。价格：10^(5+2.5n)</span></button>
-          <button id="ur2" style="display:none;">迅速休息 <span class="lvl" id="lr2">Lv.0</span><span class="cost" id="cr2">0</span>
+          <button id="ur2" data-upnum="2" style="display:none;">迅速休息 <span class="lvl" id="lr2">Lv.0</span><span class="cost" id="cr2">0</span>
             <span class="desc">非独立加成。休息时每秒额外恢复 25% 生命值，上限 18 级。价格：10^(6.5+0.09n)</span></button>
-          <button id="ur3" style="display:none;">邪念无伤 · 攻 <span class="lvl" id="lr3">Lv.0</span><span class="cost" id="cr3">0</span>
+          <button id="ur3" data-upnum="3" style="display:none;">邪念无伤 · 攻 <span class="lvl" id="lr3">Lv.0</span><span class="cost" id="cr3">0</span>
             <span class="desc">超出硬上限的攻击→生命转化率+1，上限11级。价格：500000 × 1.5^n</span></button>
-          <button id="ur4" style="display:none;">邪念无伤 · 防 <span class="lvl" id="lr4">Lv.0</span><span class="cost" id="cr4">0</span>
+          <button id="ur4" data-upnum="4" style="display:none;">邪念无伤 · 防 <span class="lvl" id="lr4">Lv.0</span><span class="cost" id="cr4">0</span>
             <span class="desc">超出硬上限的防御→生命转化率+2，上限10级。价格：500000 × 1.5^n</span></button>
-          <button id="ur5" style="display:none;">萌生之织线 <span class="lvl" id="lr5">Lv.0</span><span class="cost" id="cr5">0</span>
+          <button id="ur5" data-upnum="5" style="display:none;">萌生之织线 <span class="lvl" id="lr5">Lv.0</span><span class="cost" id="cr5">0</span>
             <span class="desc">解锁升级 · 萌生n的织线，上限3级。价格：10^(6.5+0.75n)</span></button>
-          <button id="ur6" style="display:none;">邪莲之种·充能 <span class="lvl" id="lr6">Lv.0</span><span class="cost" id="cr6">0</span>
+          <button id="ur6" data-upnum="6" style="display:none;">邪莲之种·充能 <span class="lvl" id="lr6">Lv.0</span><span class="cost" id="cr6">0</span>
             <span class="desc">获得邪莲之种的间隔 -1s，上限10级。价格：(10^7) × 1.5^n</span></button>
-          <button id="ur7" style="display:none;">邪莲之种·释放 <span class="lvl" id="lr7">Lv.0</span><span class="cost" id="cr7">0</span>
+          <button id="ur7" data-upnum="7" style="display:none;">邪莲之种·释放 <span class="lvl" id="lr7">Lv.0</span><span class="cost" id="cr7">0</span>
             <span class="desc">邪莲之种释放 CD -0.5s，上限8级。价格：(10^7) × 1.5^n</span></button>
-          <button id="ur8" style="display:none;">邪莲之种·骛远 <span class="lvl" id="lr8">Lv.0</span><span class="cost" id="cr8">0</span>
+          <button id="ur8" data-upnum="8" style="display:none;">邪莲之种·骛远 <span class="lvl" id="lr8">Lv.0</span><span class="cost" id="cr8">0</span>
             <span class="desc">邪莲花攻击范围 +1m，上限5级。价格：10^(6+n)</span></button>
-          <button id="ur9" style="display:none;">邪莲之种·压制 <span class="lvl" id="lr9">Lv.0</span><span class="cost" id="cr9">0</span>
+          <button id="ur9" data-upnum="9" style="display:none;">邪莲之种·压制 <span class="lvl" id="lr9">Lv.0</span><span class="cost" id="cr9">0</span>
             <span class="desc">邪莲花攻击间隔 -0.1s，上限7级。价格：(2×10^7) × 1.25^n</span></button>
-          <button id="ur10" style="display:none;">邪莲之种·富饶 <span class="lvl" id="lr10">Lv.0</span><span class="cost" id="cr10">0</span>
+          <button id="ur10" data-upnum="10" style="display:none;">邪莲之种·富饶 <span class="lvl" id="lr10">Lv.0</span><span class="cost" id="cr10">0</span>
             <span class="desc">邪莲之种的存储上限和存在上限 +1，上限2级。价格：10^(8+n)</span></button>
         </div>
       </div>
@@ -1289,6 +1353,159 @@
         <div class="dformula" id="df-degree">伤残程度 = 10×(lg(生命上限)-lg(当前生命值))</div>
       </div>
     </div>
+
+    <!-- ★ 5.2 莲契地板块 -->
+    <div class="panel" id="lotusPactPanel" style="display:none;">
+      <div class="disability-header">莲契地</div>
+      <!-- 第二行：COST 上限 / COST 已用 / 满编条件，三列并排 -->
+      <div style="display:flex;gap:12px;margin-bottom:10px;">
+        <div style="flex:1;background:#0a0610;border:1px solid #2a5a2a;border-radius:6px;padding:8px;text-align:center;">
+          <div style="font-size:11px;color:#9a8aaa;margin-bottom:4px;">COST 上限</div>
+          <div style="font-size:16px;color:#6ad58a;font-family:Consolas,monospace;" id="lp-costMax">5</div>
+        </div>
+        <div style="flex:1;background:#0a0610;border:1px solid #2a5a2a;border-radius:6px;padding:8px;text-align:center;">
+          <div style="font-size:11px;color:#9a8aaa;margin-bottom:4px;">COST 已用</div>
+          <div style="font-size:16px;color:#6ad58a;font-family:Consolas,monospace;" id="lp-costUsed">5</div>
+        </div>
+        <div style="flex:2;background:#0a0610;border:1px solid #8a5a2a;border-radius:6px;padding:8px;text-align:center;">
+          <div style="font-size:11px;color:#9a8aaa;margin-bottom:4px;">解约锁定的COST及恢复时间</div>
+          <div style="font-size:11px;color:#d5a86a;font-family:Consolas,monospace;word-break:break-all;" id="lp-costLocked">无</div>
+        </div>
+        <div style="flex:1;background:#0a0610;border:1px solid #2a5a2a;border-radius:6px;padding:8px;text-align:center;">
+          <div style="font-size:11px;color:#9a8aaa;margin-bottom:4px;">满编条件</div>
+          <div style="font-size:13px;color:#d58a8a;font-family:Consolas,monospace;" id="lp-fullStatus">未满编</div>
+        </div>
+      </div>
+      <!-- 第三行：莲契 11 / 莲契 12，两列并排，两端对齐 -->
+      <div style="display:flex;gap:12px;margin-bottom:10px;">
+        <button id="lp11" data-upnum="11" class="green-upgrade" style="flex:1;max-width:none;margin-bottom:0;">更高的COST上限 <span class="lvl" id="lpl11">Lv.0</span><span class="cost" id="lpc11">0</span>
+          <span class="desc">COST 为 5+n。价格：(10^10)×4^(n+1)</span></button>
+        <button id="lp12" data-upnum="12" class="green-upgrade" style="flex:1;max-width:none;margin-bottom:0;display:none;">更高的战斗等级 <span class="lvl" id="lpl12">Lv.0</span><span class="cost" id="lpc12">0</span>
+          <span class="desc">升级 · 莲契21、22、23 获得的小兵等级为 n+1。小兵攻防 ×(1.1^(n+1))，生命值 ×(1.1^(n+1))×((n+2)^0.1)。价格：(10^7)×(1+0.03n)^n</span></button>
+      </div>
+
+      <!-- ★ 5.3 莲契小兵板块 -->
+      <div id="minionPanel">
+        <div style="font-size:13px;color:#a87ad8;margin-bottom:6px;border-top:1px solid #2a1540;padding-top:8px;">莲契地 · 小兵</div>
+        <div style="font-size:11px;color:#8a7a9a;margin-bottom:8px;">厄凛娜斯占用 5 COST，每个小兵占用 1 COST。解雇会优先解雇死亡的小兵，再优先解雇没签约的小兵。<span style="color:#d58a8a;">如果解雇的小兵已经签约，解雇时也会使COST锁定60秒。</span></div>
+
+        <div style="display:flex;gap:8px;">
+          <!-- 伤残造物小兵 -->
+          <div style="flex:1;min-width:0;background:#0a0610;border:1px solid #2a1540;border-radius:6px;padding:8px;">
+            <div style="font-size:13px;color:#6ad58a;margin-bottom:6px;">伤残造物<span style="color:#d58a8a">（签约的小兵优先进前排优先承伤）</span> <span style="float:right;color:#a87ad8;font-size:11px;" id="mp-sc-count">0</span></div>
+            <div class="stat"><span style="font-size:11px;">ATK</span><span id="mp-sc-atk" style="font-size:11px;">—</span></div>
+            <div class="stat"><span style="font-size:11px;">DEF</span><span id="mp-sc-def" style="font-size:11px;">—</span></div>
+            <div class="stat" style="flex-wrap:wrap;"><span style="font-size:11px;">HP（前排）</span><span id="mp-sc-hp" style="font-size:11px;text-align:right;">—</span></div>
+            <div class="stat"><span style="font-size:11px;">伤残值</span><span id="mp-sc-dv" style="font-size:11px;">0 / 0</span></div>
+            <div class="stat"><span style="font-size:11px;">伤残程度</span><span id="mp-sc-degree" style="font-size:11px;">0→+0%</span></div>
+            <div class="stat"><span style="font-size:11px;">伤残等级</span><span id="mp-sc-lv">Lv.0</span></div>
+            <div class="stat"><span style="font-size:11px;">EXP</span><span id="mp-sc-exp">0 / 1</span></div>
+            <div class="stat"><span style="font-size:11px;">攻击间隔</span><span id="mp-sc-int" style="font-size:11px;">—</span></div>
+            <div class="stat"><span style="font-size:11px;">攻击范围</span><span id="mp-sc-range" style="font-size:11px;">—</span></div>
+            <div class="stat"><span style="font-size:11px;">实际伤害</span><span id="mp-sc-dmg" style="font-size:11px;">—</span></div>
+            <div class="stat"><span style="font-size:11px;">先手时长</span><span id="mp-sc-first" style="font-size:11px;">—</span></div>
+            <div style="display:flex;gap:4px;margin-top:6px;">
+              <button id="mp-sc-hire" style="flex:1;max-width:none;margin-bottom:0;text-align:center;font-size:11px;padding:4px 2px;">雇佣</button>
+              <button id="mp-sc-fire" style="flex:1;max-width:none;margin-bottom:0;text-align:center;font-size:11px;padding:4px 2px;">解雇（优先死亡，再优先未签约）</button>
+            </div>
+            <div style="margin-top:6px;">
+              <div style="font-size:11px;color:#8a7a9a;margin-bottom:3px;">签约：<span id="mp-sc-signed-val">0</span> / <span id="mp-sc-count-2">0</span></div>
+              <div style="display:flex;gap:2px;">
+                <button class="signed-btn unpact-all-btn" data-type="shangcan" data-delta="all" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;background:#4a0d0d;border-color:#8a2a2a;color:#ffd8d8;">-100%</button>
+                <button class="signed-btn" data-type="shangcan" data-delta="-10" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;">-10</button>
+                <button class="signed-btn" data-type="shangcan" data-delta="-5" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;">-5</button>
+                <button class="signed-btn" data-type="shangcan" data-delta="-2" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;">-2</button>
+                <button class="signed-btn" data-type="shangcan" data-delta="-1" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;">-1</button>
+                <button class="signed-btn" data-type="shangcan" data-delta="1" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;">+1</button>
+                <button class="signed-btn" data-type="shangcan" data-delta="2" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;">+2</button>
+                <button class="signed-btn" data-type="shangcan" data-delta="5" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;">+5</button>
+                <button class="signed-btn" data-type="shangcan" data-delta="10" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;">+10</button>
+              </div>
+            </div>
+            <div style="margin-top:4px;">
+              <div style="font-size:11px;color:#8a7a9a;">前排：<span id="mp-sc-front-val">0</span> / <span id="mp-sc-count-3">0</span></div>
+              <input type="range" id="mp-sc-front" min="0" max="0" value="0" style="width:100%;">
+            </div>
+          </div>
+
+          <!-- 游守者小兵 -->
+          <div style="flex:1;min-width:0;background:#0a0610;border:1px solid #2a1540;border-radius:6px;padding:8px;">
+            <div style="font-size:13px;color:#6ad58a;margin-bottom:6px;">游守者<span style="color:#d58a8a">（签约的小兵优先进后排）</span> <span style="float:right;color:#a87ad8;font-size:11px;" id="mp-ys-count">0</span></div>
+            <div class="stat"><span style="font-size:11px;">ATK</span><span id="mp-ys-atk" style="font-size:11px;">—</span></div>
+            <div class="stat"><span style="font-size:11px;">DEF</span><span id="mp-ys-def" style="font-size:11px;">—</span></div>
+            <div class="stat" style="flex-wrap:wrap;"><span style="font-size:11px;">HP（前排）</span><span id="mp-ys-hp" style="font-size:11px;text-align:right;">—</span></div>
+            <div class="stat"><span style="font-size:11px;">游守恢复</span><span id="mp-ys-acc" style="font-size:11px;">0 / 0</span></div>
+            <div class="stat"><span style="font-size:11px;">攻击间隔</span><span id="mp-ys-int" style="font-size:11px;">—</span></div>
+            <div class="stat"><span style="font-size:11px;">攻击范围</span><span id="mp-ys-range" style="font-size:11px;">—</span></div>
+            <div class="stat"><span style="font-size:11px;">实际伤害</span><span id="mp-ys-dmg" style="font-size:11px;">—</span></div>
+            <div class="stat"><span style="font-size:11px;">先手时长</span><span id="mp-ys-first" style="font-size:11px;">—</span></div>
+            <div style="display:flex;gap:4px;margin-top:6px;">
+              <button id="mp-ys-hire" style="flex:1;max-width:none;margin-bottom:0;text-align:center;font-size:11px;padding:4px 2px;">雇佣</button>
+              <button id="mp-ys-fire" style="flex:1;max-width:none;margin-bottom:0;text-align:center;font-size:11px;padding:4px 2px;">解雇（优先死亡，再优先未签约）</button>
+            </div>
+            <div style="margin-top:6px;">
+              <div style="font-size:11px;color:#8a7a9a;margin-bottom:3px;">签约：<span id="mp-ys-signed-val">0</span> / <span id="mp-ys-count-2">0</span></div>
+              <div style="display:flex;gap:2px;">
+                <button class="signed-btn unpact-all-btn" data-type="youshou" data-delta="all" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;background:#4a0d0d;border-color:#8a2a2a;color:#ffd8d8;">-100%</button>
+                <button class="signed-btn" data-type="youshou" data-delta="-10" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;">-10</button>
+                <button class="signed-btn" data-type="youshou" data-delta="-5" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;">-5</button>
+                <button class="signed-btn" data-type="youshou" data-delta="-2" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;">-2</button>
+                <button class="signed-btn" data-type="youshou" data-delta="-1" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;">-1</button>
+                <button class="signed-btn" data-type="youshou" data-delta="1" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;">+1</button>
+                <button class="signed-btn" data-type="youshou" data-delta="2" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;">+2</button>
+                <button class="signed-btn" data-type="youshou" data-delta="5" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;">+5</button>
+                <button class="signed-btn" data-type="youshou" data-delta="10" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;">+10</button>
+              </div>
+            </div>
+            <div style="margin-top:4px;">
+              <div style="font-size:11px;color:#8a7a9a;">前排：<span id="mp-ys-front-val">0</span> / <span id="mp-ys-count-3">0</span></div>
+              <input type="range" id="mp-ys-front" min="0" max="0" value="0" style="width:100%;">
+            </div>
+          </div>
+
+          <!-- 不灭者小兵 -->
+          <div style="flex:1;min-width:0;background:#0a0610;border:1px solid #2a1540;border-radius:6px;padding:8px;">
+            <div style="font-size:13px;color:#6ad58a;margin-bottom:6px;">不灭者<span style="color:#d58a8a">（签约的小兵优先进后排）</span> <span style="float:right;color:#a87ad8;font-size:11px;" id="mp-bm-count">0</span></div>
+            <div class="stat"><span style="font-size:11px;">ATK</span><span id="mp-bm-atk" style="font-size:11px;">—</span></div>
+            <div class="stat"><span style="font-size:11px;">DEF</span><span id="mp-bm-def" style="font-size:11px;">—</span></div>
+            <div class="stat" style="flex-wrap:wrap;"><span style="font-size:11px;">HP（前排）</span><span id="mp-bm-hp" style="font-size:11px;text-align:right;">—</span></div>
+            <div class="stat"><span style="font-size:11px;">复生值</span><span id="mp-bm-revive" style="font-size:11px;">0 / 0</span></div>
+            <div class="stat"><span style="font-size:11px;">攻击间隔</span><span id="mp-bm-int" style="font-size:11px;">—</span></div>
+            <div class="stat"><span style="font-size:11px;">攻击范围</span><span id="mp-bm-range" style="font-size:11px;">—</span></div>
+            <div class="stat"><span style="font-size:11px;">实际伤害</span><span id="mp-bm-dmg" style="font-size:11px;">—</span></div>
+            <div class="stat"><span style="font-size:11px;">先手时长</span><span id="mp-bm-first" style="font-size:11px;">—</span></div>
+            <div style="display:flex;gap:4px;margin-top:6px;">
+              <button id="mp-bm-hire" style="flex:1;max-width:none;margin-bottom:0;text-align:center;font-size:11px;padding:4px 2px;">雇佣</button>
+              <button id="mp-bm-fire" style="flex:1;max-width:none;margin-bottom:0;text-align:center;font-size:11px;padding:4px 2px;">解雇（优先死亡，再优先未签约）</button>
+            </div>
+            <div style="margin-top:6px;">
+              <div style="font-size:11px;color:#8a7a9a;margin-bottom:3px;">签约：<span id="mp-bm-signed-val">0</span> / <span id="mp-bm-count-2">0</span></div>
+              <div style="display:flex;gap:2px;">
+                <button class="signed-btn unpact-all-btn" data-type="bumie" data-delta="all" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;background:#4a0d0d;border-color:#8a2a2a;color:#ffd8d8;">-100%</button>
+                <button class="signed-btn" data-type="bumie" data-delta="-10" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;">-10</button>
+                <button class="signed-btn" data-type="bumie" data-delta="-5" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;">-5</button>
+                <button class="signed-btn" data-type="bumie" data-delta="-2" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;">-2</button>
+                <button class="signed-btn" data-type="bumie" data-delta="-1" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;">-1</button>
+                <button class="signed-btn" data-type="bumie" data-delta="1" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;">+1</button>
+                <button class="signed-btn" data-type="bumie" data-delta="2" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;">+2</button>
+                <button class="signed-btn" data-type="bumie" data-delta="5" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;">+5</button>
+                <button class="signed-btn" data-type="bumie" data-delta="10" style="flex:1;max-width:none;margin:0;text-align:center;font-size:10px;padding:3px 0;">+10</button>
+              </div>
+            </div>
+            <div style="margin-top:4px;">
+              <div style="font-size:11px;color:#8a7a9a;">前排：<span id="mp-bm-front-val">0</span> / <span id="mp-bm-count-3">0</span></div>
+              <input type="range" id="mp-bm-front" min="0" max="0" value="0" style="width:100%;">
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- ★ 5.7 前排小兵排序 -->
+      <div style="margin-top:10px;border-top:1px solid #2a1540;padding-top:10px;">
+        <div style="font-size:12px;color:#a87ad8;margin-bottom:6px;">前排小兵排序</div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;" id="minionOrderRow"></div>
+        <div style="font-size:10px;color:#7a6a8a;margin-top:4px;">← → 调整顺序，靠前的先承伤</div>
+      </div>
+    </div>
   </div>
 
   <!-- ===== TAB 5：成就 ===== -->
@@ -1329,6 +1546,12 @@
       <button id="storyNext" class="story-btn">→</button>
       <!-- 底部中间：完成 -->
       <button id="storyDone" class="story-btn">√</button>
+    </div>
+    <!-- 新手引导 · 第三步：剧情操作提示（浮在剧情窗口外侧） -->
+    <div id="starterStep3Tip" style="position:fixed;display:none;width:200px;background:#12081e;border:2px solid #6a3a9a;border-radius:8px;padding:12px;z-index:210;pointer-events:auto;">
+      <div style="font-size:13px;font-weight:bold;color:#c89ae8;text-align:center;padding-bottom:6px;border-bottom:1px solid #3a2050;margin-bottom:8px;">厄凛娜斯</div>
+      <div style="font-size:12px;color:#d8c8e8;line-height:1.6;margin-bottom:10px;">点击“→”查看后面的剧情，点击“←”查看前面的剧情。在剧情最后一句话中会出现绿色的对勾按钮，点击后结束剧情。</div>
+      <button id="starterStep3TipOk" style="width:100%;background:#2a1040;border-color:#6a3a9a;color:#d8c8e8;text-align:center;font-size:12px;padding:6px 4px;margin:0;">我知道了</button>
     </div>
   </div>
   <!-- 删除存档弹窗 -->
@@ -1372,7 +1595,39 @@
       </div>
     </div>
   </div>
-
+  <!-- 签约 / 解约确认窗 -->
+  <div id="pactConfirmOverlay" style="position:fixed;inset:0;background:rgba(5,2,10,.9);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:320;text-align:center;padding:20px;">
+    <div style="background:#12081e;border:2px solid #6a3a9a;border-radius:12px;padding:24px;max-width:520px;">
+      <div id="pactConfirmText" style="font-size:14px;color:#d8c8e8;margin-bottom:20px;line-height:1.9;text-align:left;"></div>
+      <div style="display:flex;gap:8px;">
+        <button id="pactConfirmOk" style="flex:1;background:#4a0d0d;border-color:#8a2a2a;color:#ff4444;text-align:center;">确定</button>
+        <button id="pactConfirmCancel" style="flex:1;background:#2a1040;border-color:#6a3a9a;color:#d8c8e8;text-align:center;">取消</button>
+      </div>
+    </div>
+  </div>
+  <!-- 新手引导 · 第一步 -->
+  <div id="starterStep1Overlay" style="position:fixed;inset:0;background:rgba(5,2,10,.92);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:360;padding:20px;">
+    <div style="background:#12081e;border:2px solid #6a3a9a;border-radius:12px;padding:24px;max-width:500px;width:100%;">
+      <div style="font-size:16px;font-weight:bold;color:#c89ae8;text-align:center;padding-bottom:12px;border-bottom:1px solid #3a2050;margin-bottom:16px;">厄凛娜斯</div>
+      <div style="font-size:14px;color:#d8c8e8;line-height:1.8;text-align:center;margin-bottom:20px;">你是新手么？我可以教你怎么玩这款游戏~</div>
+      <div style="display:flex;gap:8px;">
+        <button id="starterStep1Confirm" style="flex:1;background:#0d3d0d;border-color:#199B19;color:#6ad58a;text-align:center;">查看新手教程</button>
+        <button id="starterStep1Cancel" style="flex:1;background:#4a0d0d;border-color:#8a2a2a;color:#ff8888;text-align:center;">取消</button>
+      </div>
+    </div>
+  </div>
+  <!-- 新手引导 · 第4–9步（统一遮罩 + 对话框，位置由 JS 动态设置） -->
+  <div id="starterStepOverlay" style="position:absolute;inset:0;display:none;z-index:372;pointer-events:none;">
+    <div id="starterStepMaskTop" style="position:absolute;background:rgba(5,2,10,.85);pointer-events:none;"></div>
+    <div id="starterStepMaskBottom" style="position:absolute;background:rgba(5,2,10,.85);pointer-events:none;"></div>
+    <div id="starterStepMaskLeft" style="position:absolute;background:rgba(5,2,10,.85);pointer-events:none;"></div>
+    <div id="starterStepMaskRight" style="position:absolute;background:rgba(5,2,10,.85);pointer-events:none;"></div>
+    <div id="starterStepDialog" style="position:absolute;background:#12081e;border:2px solid #6a3a9a;border-radius:12px;padding:16px;width:280px;pointer-events:auto;z-index:373;display:none;">
+      <div style="font-size:15px;font-weight:bold;color:#c89ae8;text-align:center;padding-bottom:8px;border-bottom:1px solid #3a2050;margin-bottom:10px;">厄凛娜斯</div>
+      <div id="starterStepDialogText" style="font-size:13px;color:#d8c8e8;line-height:1.7;margin-bottom:14px;"></div>
+      <div id="starterStepDialogButtons" style="display:flex;gap:6px;"></div>
+    </div>
+  </div>
   <!-- 教程弹窗 -->
   <div id="tutorialOverlay" style="position:fixed;inset:0;background:rgba(5,2,10,.92);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:350;padding:40px 20px;">
     <div id="tutorialTip" style="position:absolute;top:0;left:0;right:0;background:#199B19;color:#fff;font-size:13px;text-align:center;padding:10px;letter-spacing:1px;">
@@ -1419,6 +1674,38 @@
           <h2>游戏阶段</h2>
           <div class="stat"><span>当前阶段</span><span id="o-stage">第一阶段 · 萌生</span></div>
           <div class="stat"><span>终局目标</span><span id="o-goal">10^7 凄残币</span></div>
+        </div>
+        <div class="panel">
+          <h2>战斗设置</h2>
+          <div style="font-size:12px;color:#b8a8c8;margin-bottom:6px;">显示 / 隐藏详细信息</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;font-size:12px;color:#d8c8e8;">
+            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="set-showAtk" checked> 攻击</label>
+            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="set-showDef" checked> 防御</label>
+            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="set-showMajorRes" checked> 主要特殊资源</label>
+            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="set-showMinorRes" checked> 次要特殊资源</label>
+            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="set-showInterval" checked> 攻击间隔</label>
+            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="set-showRange" checked> 攻击范围</label>
+            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="set-showDmg" checked> 实际伤害</label>
+          </div>
+          <div style="font-size:12px;color:#b8a8c8;margin-top:10px;margin-bottom:6px;">伤残造物小兵伤残程度展示</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;font-size:12px;color:#d8c8e8;">
+            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="radio" name="degree-display" id="set-degree-avg" value="average" checked> 平均</label>
+            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="radio" name="degree-display" id="set-degree-each" value="each"> 每一类</label>
+          </div>
+          <div style="font-size:12px;color:#b8a8c8;margin-top:10px;margin-bottom:6px;">签约&amp;解约保护</div>
+          <div style="font-size:12px;color:#d8c8e8;">
+            <select id="set-pact-protect" style="background:#0a0610;border:1px solid #4a2a6a;color:#e8d8ff;border-radius:4px;padding:2px 6px;font-family:Consolas,monospace;">
+              <option value="any">任何（每次确认）</option>
+              <option value="2">≥2点COST</option>
+              <option value="5">≥5点COST</option>
+              <option value="10">≥10点COST</option>
+              <option value="close">关闭（不确认）</option>
+            </select>
+          </div>
+          <div style="font-size:12px;color:#b8a8c8;margin-top:10px;margin-bottom:6px;">性能优化</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;font-size:12px;color:#d8c8e8;">
+            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="set-showDps" checked> 展示输出占比板块</label>
+          </div>
         </div>
       </div>
       <div class="col">
@@ -1503,9 +1790,9 @@
 
 <!-- 通关遮罩 -->
 <div id="end">
-  <h2>第 三 阶 段  ·  邪 茎   完 结</h2>
-  <p>厄凛娜斯成功击败60级的怪物，或者说，狂战士。</p>
-  <p>是时候准备在伤残秘境规划属于厄凛娜斯的地盘了。</p>
+  <h2>第 四 阶 段  ·  烬 叶   完 结</h2>
+  <p>厄凛娜斯成功满编莲契地，与所有邪莲侍者签订了莲华之契。</p>
+  <p>莲契地已达到20人，属于厄凛娜斯的时代即将来临。</p>
   <p class="quote">作者 伤残凄融莽葬无生悔 · 源之初 寄语：“一切献给厄凛娜斯！！！！但是，通关之前你存档了么？”</p>
   <p>通关总游戏时长：<b id="endTime">—</b></p>
   <div style="display:flex;gap:8px;margin-top:24px;justify-content:center;flex-wrap:wrap;">
@@ -1655,12 +1942,23 @@ const S = {
   cleared: false,        // ★ 是否已通关过（用于避免重复弹通关遮罩）
   tutorial8Unlocked: false,   // ★ 教程8「百级伤残等级」是否永久解锁
   tutorial10Unlocked: false,  // ★ 教程10「抹除者」是否永久解锁
+  starterTutorialStep1Seen: false,   // ★ 新手引导第一步是否已看过/取消
+  starterTutorialStep2Done: false,   // ★ 新手引导第二步是否已完成/跳过
+  starterTutorialStep3Done: false,   // ★ 新手引导第三步（剧情操作提示）是否已点“我知道了”
+  starterTutorialProgress: 4,        // ★ 新手引导 4–9 步的当前进度（4=第4步待做，10=全部完成
+  skipAllStarterTutorials: false,    // ★ 是否跳过所有新手引导（不影响顶部教程按钮）
   t: 0,
   dead: false,
   reviveTimer: 0,
   mode: 'rest',
   // 成就
-  ach: { 11:false, 12:false, 13:false, 14:false, 21:false, 22:false, 23:false, 24:false, 31:false, 32:false, 33:false, 34:false, 41:false, 42:false },
+  ach: { 
+    11:false, 12:false, 13:false, 14:false, 
+    21:false, 22:false, 23:false, 24:false, 
+    31:false, 32:false, 33:false, 34:false, 
+    41:false, 42:false, 43:false, 44:false, 
+    51:false 
+  },
   moneyMultiplier: 1.0,
   xienianUnlocked: false,
   atkToHpRate: 12,
@@ -1696,8 +1994,74 @@ const S = {
   // 邪茎阶段及升级效果
   expFormulaChanged: false,
   disabilityMax: 100,
+  // ===== 5.9 契约系统 =====
+  disabilityLvBase: 0,          // 经验升到的等级（旧档迁移 = disabilityLv）
+  disabilityLvBonus: 0,         // 契约给的额外等级（recalc 实时算）
+  pactBonus: {                  // recalc 实时算的契约加成汇总
+    disabilityMaxAdd: 0,
+    disabilityLvAdd: 0,
+    youshouHealPct: 0,          // 2% × 签约游守者数
+    youshouSigned: 0,
+    bumieSigned: 0,
+  },
+  youshouPactAcc: null,         // 厄凛娜斯累计伤害（null = 无游守者签约）
+  youshouPactThreshold: 0,      // 400% × curMaxHp
+  bumieRevive: 0,               // 厄凛娜斯的复生值
+  bumieReviveMax: 0,            // 厄凛娜斯复生值上限
+  // ===== 契约负面效果强度（5.1 会用升级削弱，先抽成变量） =====
+  pactDebuff: {
+    shangcanPositive: 1.0,      // 伤残造物：伤残等级正面效果 -100% → 1.0 表示 100% 被削
+    youshouThreshold: 4,        // 游守者：回血阈值 ×4（6 → 24）→ 4 表示 ×4 的代价，5.1 可降到 3/2/1
+  },
+  // ===== 5.9 契约尾 =====
   lotusPactUnlocked: false,           // ★ 莲契地是否解锁（邪茎10）
   hintState: {},                      // ★ 新功能提示状态：{ id: -1|0|1 }
+  // ===== 5.0 第四阶段 · 烬叶 =====
+  costMaxBase: 5,                     // 厄凛娜斯本身占用 COST
+  lianqiLv: { 11:0, 12:0, 21:0, 22:0, 23:0 },   // 升级 · 莲契 11/12/21/22/23
+  minions: {
+    shangcan: { count:0, signed:0, front:0, lv:0, exp:0 },  // 伤残造物小兵
+    youshou:   { count:0, signed:0, front:0 },                // 游守者小兵
+    bumie:    { count:0, signed:0, front:0 },                // 不灭者小兵
+  },
+  lotusPactFullDone: false,           // 第四阶段满编完成标记
+  shown1e7Tip: false,                 // ★ 是否已弹过「攒够 1e7」提示（持久化）
+  cleared4: false,                    // ★ 第四阶段终局是否已弹过（与第三阶段 cleared 分开）
+  // ===== 5.6 小兵战斗 =====
+  minionCombat: {
+    shangcan: { atkTimer: 0, active: false, hp: 0, maxHp: 0, accDmg: 0, deadThisBattle: 0, frontRemain: 0 },
+    youshou:   { atkTimer: 0, active: false, hp: 0, maxHp: 0, accDmg: 0, shield: 0, deadThisBattle: 0, frontRemain: 0 },
+    bumie:    { atkTimer: 0, active: false, hp: 0, maxHp: 0, stagesLeft: 0, revive: 0, deadThisBattle: 0, frontRemain: 0 },
+  },
+  battleDamageMinion: {
+    shangcan: makeNum(0, 0),
+    youshou:   makeNum(0, 0),
+    bumie:    makeNum(0, 0),
+  },
+  minionDeadThisBattle: false,        // 本场战斗是否有小兵死亡（用于 5.6b 的「死后不参战」）
+// ===== 5.7 前排排序、承伤、护盾、复生 =====
+  minionOrder: ['shangcan', 'youshou', 'bumie'],   // 前排承伤顺序
+  // ===== 解约冻结 COST =====
+  costLocks: [],   // [{ cost: n, timer: 60 }]
+  // ===== 5.8 选项 TAB 战斗设置 =====
+  uiSettings: {
+    showAtk: true,
+    showDef: true,
+    showMajorRes: true,
+    showMinorRes: true,
+    showInterval: true,
+    showRange: true,
+    showDmg: true,
+    degreeDisplay: 'average',   // 'average' 平均值 | 'each' 每一类
+    pactProtect: 'any',         // 'any' | '2' | '5' | '10' | 'close'
+    showDps: true,              // ★ 5.17 性能优化：是否展示输出占比板块
+  },
+  // 5.7 逐个小兵数据（ATK 整体算，HP/伤残值/复生值逐个算）
+  minionUnits: {
+    shangcan: [],   // { hp, maxHp, lv, exp, dv, dvMax }
+    youshou:   [],   // { hp, maxHp, shield, accDmg }
+    bumie:    [],   // { hp, maxHp, revive, reviveMax }
+  },
 };
 
 // ============================================================
@@ -1759,6 +2123,9 @@ function costX5(n) { return numMul(makeNum(1.33, 10), numFrom(Math.pow(11.4, n))
 function costX7(n) { return numMul(makeNum(3, 9), numFrom(Math.pow(1.1, n))); }
 function costX8(n) { return numMul(makeNum(1, 9), numFrom(Math.pow(1.3, n))); }
 function costX9(n) { return numMul(makeNum(5, 10), numFrom(Math.pow(10, 2 * n / 3))); }
+// 莲契
+function costLianqi11(n) { return numMul(makeNum(1, 10), numFrom(Math.pow(4, n + 1))); }
+function costLianqi12(n) { return numMul(makeNum(1, 7), numFrom(Math.pow(1 + 0.03 * n, n))); }
 
 // ============================================================
 // 第四部分：伤残系统核心
@@ -1835,6 +2202,58 @@ function recalc() {
   }
   let baseMaxHp = 100 + baseHpFromLevel + bonusHpFromCap + bonusHpFromXieEff;
 
+  // ★ 5.9 契约加成实时重算
+  let pactMaxAdd = 0;
+  let pactLvAdd = 0;
+  let youshouSigned = S.minions.youshou.signed || 0;
+  let bumieSigned = S.minions.bumie.signed || 0;
+  // 伤残造物：Σ(签约伤残造物 lv) × 10% 上限 + × 2% 额外等级
+  let scSignedLvSum = (S.minions.shangcan.signed || 0) * (S.minions.shangcan.lv || 0);
+  pactMaxAdd += Math.floor(scSignedLvSum * 0.10);
+  pactLvAdd += Math.floor(scSignedLvSum * 0.02);
+  // 游守者：签约人数 × 10 上限
+  pactMaxAdd += youshouSigned * 10;
+  // 不灭者：Σ(签约不灭者 reviveMax) × 50% 上限
+  // ★ 5.0.19：签约不灭者的加成与生死无关，只按 signedForPact 统计
+  let bumieReviveSum = 0;
+  for (let u of (S.minionUnits.bumie || [])) {
+    if (u.signedForPact) bumieReviveSum += (u.reviveMax || 0);
+  }
+  pactMaxAdd += Math.floor(bumieReviveSum * 0.50);
+  S.pactBonus = {
+    disabilityMaxAdd: pactMaxAdd,
+    disabilityLvAdd: pactLvAdd,
+    youshouHealPct: youshouSigned * 0.02,
+    youshouSigned: youshouSigned,
+    bumieSigned: bumieSigned,
+  };
+  // 总上限 = 基础 100 + 邪茎1 ×10 + 契约上限加成
+  S.disabilityMax = 100 + (S.lvXie[1] || 0) * 10 + pactMaxAdd;
+  S.disabilityLvBonus = pactLvAdd;
+  // 生效等级 = min(LvBase, Max) + LvBonus（LvBonus 不占 Max，额外叠加）
+  S.disabilityLv = Math.min(S.disabilityLvBase, S.disabilityMax) + S.disabilityLvBonus;
+
+  // ★ 游守恢复
+  if (youshouSigned > 0) {
+    S.youshouPactThreshold = 4 * S.curMaxHp;
+    if (S.youshouPactAcc === null || S.youshouPactAcc === undefined) {
+      S.youshouPactAcc = 0;
+    }
+  } else {
+    S.youshouPactAcc = null;
+    S.youshouPactThreshold = 0;
+  }
+  // ★ 不灭者复生值（厄凛娜斯）
+  if (bumieSigned > 0) {
+    S.bumieReviveMax = Math.floor(bumieReviveSum * 0.10);
+    if (S.bumieRevive > S.bumieReviveMax) S.bumieRevive = S.bumieReviveMax;
+  } else {
+    S.bumieReviveMax = 0;
+    S.bumieRevive = 0;
+  }
+  // ★ 契约者伤残等级正面效果 -100%：签约的伤残造物，其伤残生命增幅/伤残值归零
+  //    （在 minionUnitStats / makeMinionUnit 里按 signed 数量判断，见 ⑥）
+
   // 3. 伤残等级削弱攻防
   let dLv = S.disabilityLv;
   if (S.disabilityUnlocked && dLv > 0) {
@@ -1879,26 +2298,28 @@ function recalc() {
 // 伤残等级升级所需经验 = 当前等级的平方
 function disabilityExpNeeded(lv) {
   if (S.expFormulaChanged) {
-    if (lv <= 140) return 1;
-    return Math.pow(lv - 140, 2);
+    // ★ 成就34：((伤残等级/1.17)+1)^2（全程生效，不再有 140 分界），向上取整
+    return Math.ceil(Math.pow((lv / 1.17) + 1, 2));
   }
   return lv * lv;
 }
 
-// 增加伤残经验
+// 增加伤残经验（用 LvBase 判定，经验公式代入 LvBase）
 function addDisabilityExp(amount) {
   if (!S.disabilityUnlocked) return;
-  if (S.disabilityLv >= S.disabilityMax) return;   // 满级不再积累
+  recalc();   // ★ 先重算，确保 disabilityMax 是最新的（契约加成实时变）
+  if (S.disabilityLvBase >= S.disabilityMax) return;   // 基础等级满上限，不再积累
   S.disabilityExp += amount;
-  while (S.disabilityLv < S.disabilityMax) {
-    let need = disabilityExpNeeded(S.disabilityLv + 1);
+  while (S.disabilityLvBase < S.disabilityMax) {
+    let need = disabilityExpNeeded(S.disabilityLvBase + 1);
     if (S.disabilityExp >= need) {
       S.disabilityExp -= need;
-      S.disabilityLv++;
-      // ★ 升级时伤残值上限+1，当前伤残值也+1
+      S.disabilityLvBase++;
+      // 重新算生效等级（recalc 会做，但这里先同步伤残值上限）
+      S.disabilityLv = Math.min(S.disabilityLvBase, S.disabilityMax) + S.disabilityLvBonus;
       S.curDisabilityValueMax = S.disabilityLv;
       S.disabilityValue = Math.min(S.disabilityValue + 1, S.curDisabilityValueMax);
-      log(`伤残等级提升至 Lv.${S.disabilityLv}。`, 'hl');
+      log(`伤残等级提升至 Lv.${S.disabilityLvBase}（生效 Lv.${S.disabilityLv}）。`, 'hl');
       // 成就21
       if (S.disabilityLv >= 10 && !S.ach[21]) {
         completeAchievement(21);
@@ -1923,9 +2344,9 @@ function addDisabilityExp(amount) {
       break;
     }
   }
-  if (S.disabilityLv >= S.disabilityMax) {
-    S.disabilityExp = 0;
-    log(`伤残等级已达上限 ${S.disabilityMax}。`, 'hl');
+  // ★ 不再清零经验：上限不足时经验保留，等上限涨回来继续吃
+  if (S.disabilityLvBase >= S.disabilityMax) {
+    log(`伤残等级已达上限 ${S.disabilityMax}（基础 Lv.${S.disabilityLvBase}，生效 Lv.${S.disabilityLv}）。`, 'hl');
   }
   if (S.stage < 3 && S.disabilityLv >= 100) {
     S.stage = 3;
@@ -1938,7 +2359,6 @@ function addDisabilityExp(amount) {
   if (S.disabilityLv > 100 && !S.storyUnlocked['3-2']) {
     checkStoryTrigger('3-2');
   }
-
 }
 
 // ============================================================
@@ -2029,7 +2449,317 @@ function spawnMonster() {
     l.atkTimer = 0;
     l.hasAttacked = false;
   }
+  // ★ 5.6 重置小兵战斗状态（新战斗，保留死亡标记与单位数据）
+  resetMinionCombat(false);
   log(`Lv.${S.monsterLv} 怪物出现。`);
+}
+
+// ★ 5.6 重置小兵战斗状态（新怪物出现时调用）
+function resetMinionCombat(rebuildUnits) {
+  // rebuildUnits 为 true 时重建小兵数组（满血），false 时保留现有 minionUnits
+  if (rebuildUnits !== false) {
+    rebuildMinionUnits();
+  }
+  // ★ 新战斗：活着的小兵回满血，死亡的保留 dead 标记和倒计时
+  for (let t of ['shangcan', 'youshou', 'bumie']) {
+    for (let u of (S.minionUnits[t] || [])) {
+      if (u.dead) continue;
+      let fresh = makeMinionUnit(t);
+      u.hp = fresh.hp;
+      u.maxHp = fresh.maxHp;
+      if (t === 'shangcan') {
+        u.recoverable = fresh.recoverable;
+        u.dv = fresh.dv;
+        u.dvMax = fresh.dvMax;
+      }
+      if (t === 'bumie') {
+        u.revive = fresh.revive;
+        u.reviveMax = fresh.reviveMax;
+      }
+      if (t === 'youshou') {
+        u.shield = 0;
+        u.accDmg = 0;
+      }
+    }
+    let c = S.minionCombat[t];
+    c.atkTimer = 0;
+    c.active = false;
+    c.accDmg = 0;
+    c.deadThisBattle = 0;
+    c.frontRemain = 0;
+    if (t === 'youshou') c.shield = 0;
+  }
+  S.minionDeadThisBattle = false;
+  // ★ 5.0.20：重置后重新应用契约负面效果
+  applyAllPactDebuffs();
+}
+
+// ============================================================
+// 第六·五部分：莲契地 COST 计算
+// ============================================================
+// COST 上限 = 5（厄凛娜斯）+ 莲契11 等级
+function getCostMax() {
+  return 5 + (S.lianqiLv[11] || 0);
+}
+// COST 已用 = 5（厄凛娜斯）+ 所有小兵数量
+function getCostUsed() {
+  let n = 5;
+  n += S.minions.shangcan.count + S.minions.youshou.count + S.minions.bumie.count;
+  return n;
+}
+// 解约锁定 COST 总和
+function getCostLocked() {
+  let n = 0;
+  for (let l of (S.costLocks || [])) n += l.cost;
+  return n;
+}
+// 有效 COST 已用 = 已用 + 锁定
+function getCostUsedEffective() {
+  return getCostUsed() + getCostLocked();
+}
+// 新增一条解约冻结（amount = 本次解约数量，每个占 1 COST）
+function addCostLock(amount) {
+  if (amount <= 0) return;
+  S.costLocks.push({ cost: amount, timer: 60 });
+  log(`解约 ${amount} 个小兵，锁定 ${amount} COST，60 秒后恢复。`, 'dmg');
+}
+// 每帧倒计时冻结
+function tickCostLocks(dt) {
+  if (!S.costLocks || S.costLocks.length === 0) return;
+  let changed = false;
+  for (let i = S.costLocks.length - 1; i >= 0; i--) {
+    S.costLocks[i].timer -= dt;
+    if (S.costLocks[i].timer <= 0) {
+      S.costLocks.splice(i, 1);
+      changed = true;
+    }
+  }
+  if (changed) {
+    renderMinionPanel();
+  }
+}
+// 满编判定：COST 上限 >= 20 且有效已用 >= 20（含锁定）
+function isLotusPactFull() {
+  return getCostMax() >= 20 && getCostUsedEffective() >= 20;
+}
+// 小兵等级（莲契12 加成，全部 21/22/23）
+function getMinionLevelBonus() {
+  return (S.lianqiLv[12] || 0) > 0 ? (S.lianqiLv[12] + 1) : 0;
+}
+// 伤残造物小兵升级所需经验 = max(lv^2, 1)
+function shangcanMinionExpNeeded(lv) {
+  return Math.max(lv * lv, 1);
+}
+
+// 5.6 小兵属性计算（按类整体算）
+// 小兵等级（莲契 12 加成，全部 21/22/23）
+function minionLvMul() {
+  let lv = getMinionLevelBonus();
+  return lv > 0 ? Math.pow(1.1, lv) : 1;
+}
+// 单兵基础属性（不含加成）
+function minionBase(type) {
+  if (type === 'shangcan') return { atk: 20, def: 0, hp: 100, range: 1, firepower: 1.0, interval: 1.0, stages: 1 };
+  if (type === 'youshou')   return { atk: 30, def: 8, hp: 40,  range: 15, firepower: 2.6, interval: 2.6, stages: 1 };
+  if (type === 'bumie')    return { atk: 15, def: 5, hp: 50,  range: 1, firepower: 1.0, interval: 1.5, stages: 2 };
+  return { atk: 0, def: 0, hp: 0, range: 1, firepower: 1, interval: 1, stages: 1 };
+}
+// ★ 5.7 创建一个小兵单位
+function makeMinionUnit(type) {
+  let u = minionUnitStats(type);
+  if (type === 'shangcan') {
+    let lv = S.minions.shangcan.lv || 0;
+    // ★ 契约者伤残等级正面效果 -100%：签约的伤残造物，伤残生命增幅/伤残值归零
+    //    按 signed 数量判断：数组前 signed 个视为签约（简化）
+    //    这里在 makeMinionUnit 里无法知道索引，用 signed > 0 全局判断太粗
+    //    → 改为在调用方（rebuildMinionUnits / hireMinion）传入 signed 标记
+    let atkMul = lv > 0 ? Math.pow(lv, -0.3) : 1;
+    let defMul = lv > 0 ? Math.pow(lv, -0.25) : 1;
+    let hpBonus = 1 + 0.10 * lv;
+    let recoverable = u.hp;
+    let maxHp = u.hp * hpBonus;
+    return {
+      hp: recoverable,
+      maxHp: maxHp,
+      recoverable: recoverable,
+      lv: lv, exp: S.minions.shangcan.exp || 0,
+      dv: lv, dvMax: lv,
+      atkMul: atkMul, defMul: defMul,
+      dead: false, deadTimer: 0,
+      signedForPact: false,   // ★ 5.9：是否签约（用于正面效果 -100%）
+    };
+  }
+  if (type === 'youshou') {
+    return { hp: u.hp, maxHp: u.hp, shield: 0, accDmg: 0, dead: false, deadTimer: 0 };
+  }
+  // bumie：HP = 单兵 HP × 阶段数，复生值 25
+  return { hp: u.hp * u.stages, maxHp: u.hp * u.stages, revive: 25, reviveMax: 25, dead: false, deadTimer: 0 };
+}
+// ★ 5.7 按当前 count 重建小兵数组（新战斗/读档时调）
+function rebuildMinionUnits() {
+  for (let t of ['shangcan', 'youshou', 'bumie']) {
+    let arr = [];
+    let n = S.minions[t].count;
+    for (let i = 0; i < n; i++) {
+      let u = makeMinionUnit(t);
+      // ★ 5.9：前 signed 个视为签约
+      if (i < (S.minions[t].signed || 0)) u.signedForPact = true;
+      arr.push(u);
+    }
+    S.minionUnits[t] = arr;
+  }
+  // ★ 签约的伤残造物：正面效果 -100%
+  reassignSignedFlags('shangcan');
+  reassignSignedFlags('youshou');
+  reassignSignedFlags('bumie');
+  applyAllPactDebuffs();
+}
+
+// ★ 5.0.19 重分配某类小兵的 signedForPact 标记
+//    伤残造物：前排先签（从前往后填，填满前排再填后排）
+//    游守者/不灭者：后排先签（从后往前填，填满后排再填前排）
+function reassignSignedFlags(type) {
+  let units = S.minionUnits[type] || [];
+  let signed = S.minions[type].signed || 0;
+  let front = S.minions[type].front || 0;
+  let n = units.length;
+  let backCount = Math.max(0, n - front);
+  if (type === 'shangcan') {
+    // 伤残造物：前排先签（从前往后）
+    let signedFront = Math.min(signed, front);
+    let signedBack = Math.max(0, signed - front);
+    for (let i = 0; i < n; i++) {
+      if (i < front) {
+        units[i].signedForPact = (i < signedFront);
+      } else {
+        let backIdx = i - front;
+        units[i].signedForPact = (backIdx < signedBack);
+      }
+    }
+  } else {
+    // 游守者/不灭者：后排先签（从后往前）
+    let signedBack = Math.min(signed, backCount);
+    let signedFront = Math.max(0, signed - backCount);
+    for (let i = 0; i < n; i++) {
+      if (i < front) {
+        let frontIdx = i;
+        units[i].signedForPact = (frontIdx >= front - signedFront);
+      } else {
+        let backIdx = i - front;
+        units[i].signedForPact = (backIdx >= backCount - signedBack);
+      }
+    }
+  }
+}
+
+// ★ 5.9 签约伤残造物：伤残等级正面效果按 pactDebuff.shangcanPositive 削减
+//    1.0 = 100% 被削（归零），5.1 可用升级降到 0.8 / 0.5 等
+//    统一读 u.signedForPact（reassignSignedFlags 已分配好具体单位）
+function applyShangcanPactDebuff() {
+  let units = S.minionUnits.shangcan || [];
+  let uStats = minionUnitStats('shangcan');
+  let debuff = (S.pactDebuff && S.pactDebuff.shangcanPositive !== undefined) ? S.pactDebuff.shangcanPositive : 1.0;
+  let lv = S.minions.shangcan.lv || 0;
+  let hpBonus = 1 + 0.10 * lv;   // 伤残生命增幅（未削前）
+  for (let i = 0; i < units.length; i++) {
+    let u = units[i];
+    if (u.signedForPact) {
+      // 签约：伤残生命增幅 × (1 - debuff)，伤残值 × (1 - debuff)
+      let hpMul = 1 + (hpBonus - 1) * (1 - debuff);
+      u.recoverable = uStats.hp * hpMul;
+      u.maxHp = uStats.hp * hpMul;
+      u.dvMax = lv * (1 - debuff);
+      if (u.dv > u.dvMax) u.dv = u.dvMax;
+      if (u.hp > u.recoverable) u.hp = u.recoverable;
+    } else {
+      // 未签约：正常伤残增幅
+      u.recoverable = uStats.hp;
+      u.maxHp = uStats.hp * hpBonus;
+      u.dvMax = lv;
+      if (u.dv > u.dvMax) u.dv = u.dvMax;
+      if (u.hp > u.recoverable) u.hp = u.recoverable;
+    }
+  }
+}
+
+// ★ 5.0.20 签约游守者：回血阈值 × pactDebuff.youshouThreshold
+//    负面效果在 checkYoushouHeal 里实时读 unit.signedForPact，这里不改字段
+function applyYoushouPactDebuff() {
+  // 阈值变大是实时算的，不需要改单位字段
+}
+
+// ★ 5.0.20 签约不灭者：复生值转化率 ×(2/15)
+//    负面效果在 monsterAttack 复生时实时读 unit.signedForPact，这里不改字段
+function applyBumiePactDebuff() {
+  // 转化率是实时算的，不需要改单位字段
+}
+
+// ★ 5.0.20 统一入口：重算所有签约负面效果
+function applyAllPactDebuffs() {
+  applyShangcanPactDebuff();
+  applyYoushouPactDebuff();
+  applyBumiePactDebuff();
+}
+
+// 存活数（本场战斗中未死的）
+function minionAliveCount(type) {
+  let arr = S.minionUnits[type];
+  if (!arr) return 0;
+  let n = 0;
+  for (let u of arr) {
+    if (!u.dead) n++;
+  }
+  return n;
+}
+// 单兵属性（含莲契 12 加成）
+function minionUnitStats(type) {
+  let b = minionBase(type);
+  let mul = minionLvMul();
+  let lv = getMinionLevelBonus();   // 莲契12 等级 + 1
+  // ★ HP 额外乘：×(等级+1)^0.1
+  let hpMul = mul * Math.pow(lv + 1, 0.1);
+  return {
+    atk: b.atk * mul,
+    def: b.def * mul,
+    hp: b.hp * hpMul,
+    range: b.range,
+    firepower: b.firepower,
+    interval: b.interval,
+    stages: b.stages,
+  };
+}
+// 某类小兵的整体属性（ATK × 存活数，HP = 数组里所有小兵 maxHp 之和）
+// DEF 不在这里，承伤/显示时用单兵 DEF × defMul
+function minionGroupStats(type) {
+  let u = minionUnitStats(type);
+  let n = minionAliveCount(type);
+  let maxHp = 0;
+  for (let unit of (S.minionUnits[type] || [])) {
+    if (unit.dead) continue;
+    maxHp += unit.maxHp;
+  }
+  // ★ 伤残造物：ATK 要乘伤残等级的 atkMul（所有存活小兵共享同一个伤残等级，所以取第一个存活的）
+  let atkMul = 1;
+  if (type === 'shangcan') {
+    let firstAlive = (S.minionUnits.shangcan || []).find(u => !u.dead);
+    if (firstAlive) {
+      atkMul = firstAlive.atkMul !== undefined ? firstAlive.atkMul : 1;
+    }
+  }
+  return {
+    atk: u.atk * n * atkMul,
+    maxHp: maxHp,
+    unitHp: u.hp,
+    stages: u.stages,
+    range: u.range,
+    firepower: u.firepower,
+    interval: u.interval,
+    count: n,
+  };
+}
+// 小兵总存活数（用于判断是否有小兵参战）
+function minionTotalAlive() {
+  return minionAliveCount('shangcan') + minionAliveCount('youshou') + minionAliveCount('bumie');
 }
 
 // ============================================================
@@ -2053,6 +2783,7 @@ const NewFeatureHint = {
   13: { tab: 'upgrade', seenType: 'tab',   needConfirm: true, key: 'ux5',  stageLabel: '邪茎' },
   14: { tab: 'upgrade', seenType: 'tab',   needConfirm: true, key: 'ux9',  stageLabel: '邪茎' },
   15: { tab: 'upgrade', seenType: 'buy',   key: 'ux10', stageLabel: '邪茎' },
+  16: { tab: 'disability', seenType: 'tab' },   // 第四阶段：引导查看伤残秘境 TAB
 };
 
 function getHintState(id) {
@@ -2199,6 +2930,8 @@ let currentTab = 'battle';
 
 function switchTab(tabName) {
   if (!TAB_LIST.includes(tabName)) return;
+  // ★ 第3步完成~第4步触发前，锁 TAB（只允许 battle）
+  if (starterStepLocked && tabName !== 'battle') return;
   // 伤残秘境 TAB 未解锁时不可切
   if (tabName === 'disability' && !S.disabilityUnlocked) return;
   currentTab = tabName;
@@ -2222,9 +2955,18 @@ function switchTab(tabName) {
   }
   refreshHints();
 
+  // ★ 新手引导第5步：切到 upgrade TAB 即完成（upgrade 渲染在下面，但第6步全屏不依赖）
+  if (starterStepCurrent === 5 && tabName === 'upgrade') {
+    starterStepComplete(5);
+  }
+
   // 切过去时渲染对应 TAB
   if (tabName === 'options') renderOptionsTab();
   if (tabName === 'achievement') renderAchievementTab();
+  // ★ 新手引导第8步：切到 achievement TAB 即完成（在 renderAchievementTab 之后，确保 #ach-11 已渲染）
+  if (starterStepCurrent === 8 && tabName === 'achievement') {
+    starterStepComplete(8);
+  }
   if (tabName === 'upgrade') renderUpgradeTab();
   if (tabName === 'battle') renderBattle();
   if (tabName === 'disability') renderDisabilityTab();
@@ -2266,7 +3008,7 @@ function completeAchievement(id) {
   }
   if (id === 12) {
     S.moneyMultiplier = S.moneyMultiplier * 2;
-    log('成就奖励：凄残币获取 ×2（叠乘后当前 ×${S.moneyMultiplier}）。', 'hl');
+    log(`成就奖励：凄残币获取 ×2（叠乘后当前 ×${S.moneyMultiplier}）。`, 'hl');
   }
   if (id === 13) {
     S.xienianUnlocked = true;
@@ -2353,7 +3095,7 @@ function completeAchievement(id) {
   }
   if (id === 34) {
     S.expFormulaChanged = true;
-    log('成就奖励：伤残等级升级所需经验公式改为：等级≤140 时为 1；等级>140 时为 (伤残等级-140)^2。', 'hl');
+    log('成就奖励：伤残等级升级所需经验公式改为：((伤残等级/1.17)+1)^2。', 'hl');
   }
   if (id === 41) {
     unlockHints([12, 13]);  // 邪茎5 + 51级怪相关升级
@@ -2374,6 +3116,9 @@ function completeAchievement(id) {
     S.moneyMultiplier = S.moneyMultiplier * 4;
     // ★ 15 的解锁条件：成就44 + 第三阶段完成（maxBeaten>=60），在 tick 里检测
     log(`成就奖励：凄残币获取 ×4（叠乘后当前 ×${S.moneyMultiplier}）。第三阶段目标完成后，升级 TAB 会有新变化。`, 'hl');
+  }
+  if (id === 51) {
+    log('成就奖励：解锁魔神技【千年莲华之契】。', 'hl');
   }
 
   // 刷新成就面板
@@ -2397,6 +3142,7 @@ function getAchievementName(id) {
     34: '打破满分',
     41: '怎么这么硬',
     42: '难不成你还要抹除"满级"设定？',
+    51: '千年莲华之契',
   };
   return names[id] || ('成就' + id);
 }
@@ -2541,6 +3287,46 @@ const STORY_DATA = {
       { char: '厄凛娜斯', text: '如果我的穿透能力能达到这个水准就好了' }
     ]
   },
+  '4-1': {
+    stage: '烬叶',
+    condition: '购买升级 · 邪茎10（莲契地）',
+    title: '邪莲契约之地',
+    lines: [
+      { char: '厄凛娜斯', text: '力量有了，声望有了，经济也有了' },
+      { char: '厄凛娜斯', text: '我现在还缺什么呢？' },
+      { char: '厄凛娜斯', text: '当然是——属于我的领地！！！' },
+      { char: '伤残', text: '（刚刚回到伤残秘境正厅）到底是谁又在发什么疯呢……' },
+      { char: '伤残', text: '等等，厄凛娜斯，你是说……' },
+      { char: '厄凛娜斯', text: '我都快和你齐平了，就不能有属于自己的地盘么？' },
+      { char: '伤残', text: '那间小房子还不够么？' },
+      { char: '厄凛娜斯', text: '那哪里够？再说了，那是你给我的东西，又不完全是我的' },
+      { char: '厄凛娜斯', text: '我要一块完全属于我的领地！' },
+      { char: '伤残', text: '可是秘境已经……' },
+      { char: '厄凛娜斯', text: '融跟我说了，伤残秘境的负荷还没超过20%' },
+      { char: '厄凛娜斯', text: '你应该不介意分我4%吧' },
+      { char: '伤残', text: '按负荷来算我还是占大头，行吧' },
+      { char: '伤残', text: '秘境负荷的4%。你最好真的能控制住负荷的占用' },
+      { char: '厄凛娜斯', text: '这事简单。那位织者应该等半天了吧，该让他出来了' },
+      { char: '融', text: '织线能帮你优化一切，但是你不听' },
+      { char: '伤残', text: '我……你……' },
+      { char: '融', text: '可惜了，厄凛娜斯只是个普通……不，富有潜力的伤残造物' },
+      { char: '融', text: '如果她也能完全驾驭织线就好了' },
+      { char: '厄凛娜斯', text: '没事，我有的是时间接受新的织线' },
+      { char: '厄凛娜斯', text: '（伤残秘境的一堵墙被打破了，里面出现了新的景象）那么，欢迎来到，莲契地' },
+    ]
+  },
+  '4-2': {
+    stage: '烬叶',
+    condition: '购买升级 · 莲契11',
+    title: '织线 · 莲契2X',
+    lines: [
+      { char: '厄凛娜斯', text: '融，你在么？' },
+      { char: '融', text: '怎么了，厄凛娜斯？' },
+      { char: '厄凛娜斯', text: '如果织线能自动计算最佳雇佣人选就好了。这能做到么？' },
+      { char: '融', text: '织者能力有限，告辞' },
+      { char: '厄凛娜斯', text: '唉，我又在幻想什么呢……' },
+    ]
+  },
 };
 
 // 角色颜色
@@ -2568,6 +3354,11 @@ function playStory(key) {
   storyPlaying = { key, index: 0 };
   $('storyOverlay').style.display = 'flex';
   renderStory();
+
+  // ★ 新手引导第三步：剧情操作提示
+  if (!S.starterTutorialStep3Done && !S.skipAllStarterTutorials) {
+    showStarterStep3Tip();
+  }
 }
 
 // 渲染当前剧情片段
@@ -2667,6 +3458,13 @@ $('storyDone').onclick = () => {
   // 清空状态
   storyPlaying = null;
   $('storyOverlay').style.display = 'none';
+  // ★ 剧情结束，新手引导第三步提示自动消失（不改 starterTutorialStep3Done）
+  hideStarterStep3Tip();
+  // ★ 第3步完成，锁定 TAB 和休息按钮，等待第4步（血量<30%）触发
+  if (!S.skipAllStarterTutorials && S.starterTutorialProgress === 3) {
+    S.starterTutorialProgress = 4;
+    starterStepLocked = true;
+  }
   // ★ 清除闪烁
   const sb = $('storyBox');
   if (sb._flashInterval) {
@@ -2697,6 +3495,7 @@ function checkStoryTrigger(key) {
 // 窗口大小变化时重新调整弹窗
 window.addEventListener('resize', () => {
   if (storyPlaying) resizeStoryBox();
+  if (starterStep3TipVisible) layoutStarterStep3Tip();
 });
 
 // 导入存档时自动判定解锁（不弹窗，只解锁回顾）
@@ -2732,6 +3531,14 @@ function autoUnlockStories() {
   // 3-4：首次击败 51 级及以上怪物 → 用 maxBeaten >= 52 判定
   if (S.maxBeaten >= 52 && !S.storyUnlocked['3-4']) {
     S.storyUnlocked['3-4'] = true;
+  }
+  // 4-1：购买邪茎10
+  if (S.lotusPactUnlocked && !S.storyUnlocked['4-1']) {
+    S.storyUnlocked['4-1'] = true;
+  }
+  // 4-2：购买莲契11
+  if (S.lianqiLv[11] > 0 && !S.storyUnlocked['4-2']) {
+    S.storyUnlocked['4-2'] = true;
   }
 }
 
@@ -2799,12 +3606,26 @@ function setMode(m) {
     $('modeRest').classList.add('active');
     $('modeFight').classList.remove('active');
     log('切换到休息模式。', 'heal');
+    reviveAllDeadMinions();   // ★ 切休息立刻复活死亡小兵
   }
   renderBattle();
+  renderMinionPanel();   // ★ 刷新小兵面板（按钮/滑块禁用状态跟随模式）
+  renderMinionOrderRow();
 }
 
-$('modeFight').onclick = () => { markHintSeen(1); setMode('fight'); };
-$('modeRest').onclick = () => setMode('rest');
+$('modeFight').onclick = () => {
+  markHintSeen(1);
+  setMode('fight');
+};
+$('modeRest').onclick = () => {
+  if (starterStepLocked) return;   // 第3步完成~第4步触发前，锁休息
+  if (starterStepCurrent === 4) {
+    starterStepComplete(4);
+    setMode('rest');
+    return;
+  }
+  setMode('rest');
+};
 
 // ============================================================
 // 第十三部分：战斗逻辑
@@ -2828,6 +3649,8 @@ function playerAttack(m) {
   if (S.damageBonus > 0) dmg = numMul(dmg, numFrom(1 + S.damageBonus));
 
   S.battleDamagePlayer = numAdd(S.battleDamagePlayer, dmg);
+  // ★ 游守恢复：厄凛娜斯造成伤害累加
+  addYoushouPactAcc(dmg);
   m.hp = numSub(m.hp, dmg);
   if (numCmp(m.hp, makeNum(0,0)) <= 0) {
     onMonsterKilled(m, 'player');
@@ -2848,6 +3671,8 @@ function yuanyinAttack(m) {
   if (td !== 1) dmg = numMul(dmg, numFrom(td));
   if (S.damageBonus > 0) dmg = numMul(dmg, numFrom(1 + S.damageBonus));
   S.battleDamagePlayer = numAdd(S.battleDamagePlayer, dmg);
+  // ★ 游守恢复：厄凛娜斯造成伤害累加
+  addYoushouPactAcc(dmg);
   m.hp = numSub(m.hp, dmg);
   // 引导邪莲花
   let proc = false;
@@ -3007,6 +3832,8 @@ function lotusAttack(l, m) {
   if (td !== 1) dmg = numMul(dmg, numFrom(td));
   if (S.damageBonus > 0) dmg = numMul(dmg, numFrom(1 + S.damageBonus));
   S.battleDamageLotus = numAdd(S.battleDamageLotus, dmg);
+  // ★ 5.0.19：邪莲花是厄凛娜斯召唤物，造成伤害累加到厄凛娜斯游守恢复
+  addYoushouPactAcc(dmg);
   m.hp = numSub(m.hp, dmg);
   if (numCmp(m.hp, makeNum(0,0)) <= 0) {
     onMonsterKilled(m, 'lotus');
@@ -3015,9 +3842,44 @@ function lotusAttack(l, m) {
   return false;
 }
 
+// ★ 5.6 小兵攻击怪物
+function minionAttack(type, m) {
+  let g = minionGroupStats(type);
+  if (g.count <= 0) return false;
+  if (g.atk <= 0) return false;
+  // 伤害 = max(ATK - 怪DEF, 2) × 火力 × 时间域 × 伤残程度加成
+  let dmg = calcDamage(numFrom(g.atk), m.def, g.firepower, true);
+  let td = timeDomainMultiplier();
+  if (td !== 1) dmg = numMul(dmg, numFrom(td));
+  // ★ 小兵不吃厄凛娜斯的伤残程度增伤；伤残造物只吃自己的加权平均伤残程度增伤
+  if (type === 'shangcan') {
+    let degInfo = getShangcanDegreeByState();
+    if (degInfo.weightedBonus > 0) dmg = numMul(dmg, numFrom(1 + degInfo.weightedBonus / 100));
+  }
+  // 累加本场输出
+  S.battleDamageMinion[type] = numAdd(S.battleDamageMinion[type], dmg);
+  m.hp = numSub(m.hp, dmg);
+  // ★ 不灭者攻击附加「攻击力 50% 的治疗」（给小兵自己回血，5.6b 承伤时生效）
+  if (type === 'bumie') {
+    let healAmt = numMul(numFrom(g.atk * 0.5), numFrom(g.firepower));
+    if (td !== 1) healAmt = numMul(healAmt, numFrom(td));
+    let c = S.minionCombat.bumie;
+    let maxHpNum = numFrom(g.maxHp);
+    c.hp = Math.min(g.maxHp, c.hp + (healAmt.m * Math.pow(10, healAmt.e)));
+    if (c.hp > g.maxHp) c.hp = g.maxHp;
+  }
+  if (numCmp(m.hp, makeNum(0,0)) <= 0) {
+    onMonsterKilled(m, 'minion');
+    return true;
+  }
+  return false;
+}
+
 // ★ 统一的击杀处理（掉钱→峰值→织线→占比log→成就→剧情→通关→spawn）
 // killer: 'player' | 'yuanyin' | 'lotus'
 function onMonsterKilled(m, killer) {
+  // 0. ★ 击杀怪物时立刻复活死亡小兵
+  reviveAllDeadMinions();
   // 1. 掉钱
   let drop = m.drop;
   if (S.moneyMultiplier !== 1.0) drop = numMul(drop, numFrom(S.moneyMultiplier));
@@ -3041,24 +3903,42 @@ function onMonsterKilled(m, killer) {
       renderWeavingTab();
     }
   }
-  // 4. 输出占比 log
-  let totalDmg = numAdd(S.battleDamagePlayer, S.battleDamageLotus);
+  // 4. 输出占比 log（厄凛娜斯 / 邪莲花 / 三类小兵）
+  let totalDmg = numAdd(numAdd(S.battleDamagePlayer, S.battleDamageLotus), numAdd(numAdd(S.battleDamageMinion.shangcan, S.battleDamageMinion.youshou), S.battleDamageMinion.bumie));
   if (numCmp(totalDmg, makeNum(0,0)) > 0) {
-    let pLog = S.battleDamagePlayer.m > 0 ? Math.log10(S.battleDamagePlayer.m) + S.battleDamagePlayer.e : -Infinity;
-    let lLog = S.battleDamageLotus.m > 0 ? Math.log10(S.battleDamageLotus.m) + S.battleDamageLotus.e : -Infinity;
-    let maxLog = Math.max(pLog, lLog);
-    let pVal = pLog === -Infinity ? 0 : Math.pow(10, pLog - maxLog);
-    let lVal = lLog === -Infinity ? 0 : Math.pow(10, lLog - maxLog);
-    let totalVal = pVal + lVal;
-    let pPct = totalVal > 0 ? (pVal / totalVal) * 100 : 0;
-    let lPct = totalVal > 0 ? (lVal / totalVal) * 100 : 0;
-    log(`本场输出：厄凛娜斯 ${fmt(S.battleDamagePlayer)}（${pPct.toFixed(1)}%），邪莲花 ${fmt(S.battleDamageLotus)}（${lPct.toFixed(1)}%）`);
+    let logs = [];
+    let entries = [
+      { name: '厄凛娜斯', d: S.battleDamagePlayer },
+      { name: '邪莲花', d: S.battleDamageLotus },
+      { name: '伤残造物', d: S.battleDamageMinion.shangcan },
+      { name: '游守者', d: S.battleDamageMinion.youshou },
+      { name: '不灭者', d: S.battleDamageMinion.bumie },
+    ];
+    // 用对数算总占比
+    let maxLog = -Infinity;
+    for (let e of entries) {
+      if (e.d.m > 0) maxLog = Math.max(maxLog, Math.log10(e.d.m) + e.d.e);
+    }
+    let totalVal = 0;
+    for (let e of entries) {
+      e.pct = e.d.m > 0 ? Math.pow(10, Math.log10(e.d.m) + e.d.e - maxLog) : 0;
+      totalVal += e.pct;
+    }
+    let parts = [];
+    for (let e of entries) {
+      let pct = totalVal > 0 ? (e.pct / totalVal) * 100 : 0;
+      parts.push(`${e.name} ${fmt(e.d)}（${pct.toFixed(1)}%）`);
+    }
+    log(`本场输出：${parts.join('，')}`);
   }
   // 5. 重置本场输出
   S.battleDamagePlayer = makeNum(0, 0);
   S.battleDamageLotus = makeNum(0, 0);
+  S.battleDamageMinion.shangcan = makeNum(0, 0);
+  S.battleDamageMinion.youshou = makeNum(0, 0);
+  S.battleDamageMinion.bumie = makeNum(0, 0);
   // 6. 击杀 log（按 killer 区分文案）
-  let killerText = killer === 'yuanyin' ? '怨引击杀' : killer === 'lotus' ? '邪莲花击杀' : '击杀';
+  let killerText = killer === 'yuanyin' ? '怨引击杀' : killer === 'lotus' ? '邪莲花击杀' : killer === 'minion' ? '小兵击杀' : '击杀';
   log(`${killerText} Lv.${m.lv} 怪物，获得 ${fmt(drop)} 凄残币。`, 'hl');
   // 7. maxBeaten 更新
   if (m.lv > S.maxBeaten) {
@@ -3074,59 +3954,206 @@ function onMonsterKilled(m, killer) {
     completeAchievement(41);
   }
   if (m.lv >= 10) completeAchievement(12);
-  // 10. 60 级通关判定
-  if (m.lv >= 60 && !S.cleared) {
-    S.stage = 3;
-    win();
-  }
-  // 11. 生成下一只
+  // 10. 生成下一只
   spawnMonster();
+}
+
+// ★ 5.0.19 厄凛娜斯游守恢复（独立于小兵）：厄凛娜斯+邪莲花造成伤害 + 厄凛娜斯承受伤害
+//    累计达到 4 × curMaxHp（400%），回复 2% × 签约游守者数 × curMaxHp
+//    游守者小兵自己的 accDmg 走 checkYoushouHeal，和这条完全独立
+function addYoushouPactAcc(dmgNum) {
+  if (S.pactBonus.youshouSigned <= 0) return;
+  if (S.youshouPactAcc === null || S.youshouPactAcc === undefined) S.youshouPactAcc = 0;
+  let dmgVal = dmgNum.m * Math.pow(10, dmgNum.e);
+  S.youshouPactAcc += dmgVal;
+  let threshold = S.youshouPactThreshold;
+  if (threshold <= 0) threshold = 4 * S.curMaxHp;
+  // 批量结算，单次可触发多次
+  while (S.youshouPactAcc >= threshold && threshold > 0) {
+    S.youshouPactAcc -= threshold;
+    let healVal = S.pactBonus.youshouHealPct * S.curMaxHp;
+    S.hp += healVal;   // 可溢出 recoverableHp（与游守者小兵一致，真实生命上限）
+    log(`游守恢复：回复 ${fmtNum(healVal)} 生命（${(S.pactBonus.youshouHealPct*100).toFixed(1)}% maxHp）。`, 'heal');
+  }
+}
+
+// ★ 5.8 游守者累计伤害检查：单个游守者累计达到阈值时回 1×自己 maxHp 生命（★ 5.0.19：改为加血，不再护盾）
+function checkYoushouHeal(t, unit) {
+  if (!unit || unit.maxHp <= 0) return;
+  let isSigned = unit.signedForPact === true;
+  let mul = S.pactDebuff && S.pactDebuff.youshouThreshold !== undefined ? S.pactDebuff.youshouThreshold : 4;
+  let thresholdMul = isSigned ? 6 * mul : 6;
+  let threshold = unit.maxHp * thresholdMul;
+  // ★ 5.0.19：批量结算，单次可触发多次
+  while (unit.accDmg >= threshold && threshold > 0) {
+    unit.accDmg -= threshold;
+    unit.hp += unit.maxHp;   // 强行加血，可溢出 maxHp
+    log(`游守者触发回血 +${fmtNum(unit.maxHp)}。`, 'heal');
+  }
 }
 
 // 怪物攻击玩家
 function monsterAttack() {
   const m = S.monster;
-  let dmg = calcDamage(m.atk, numFrom(S.curDef), m.firepower, false);
   let td = timeDomainMultiplier();
-  if (td !== 1) dmg = numMul(dmg, numFrom(td));
-  let dmgVal = dmg.m * Math.pow(10, dmg.e);
 
-// ★ 前排邪莲花优先承伤
+  // ★ 5.8 承伤顺序：前排小兵（按 minionOrder）→ 前排邪莲花 → 厄凛娜斯
+  // 1. 前排小兵承伤
+  for (let t of S.minionOrder) {
+    let units = S.minionUnits[t] || [];
+    if (units.length <= 0) continue;
+    if (S.minions[t].front <= 0) continue;   // 该类没前排放置
+    // ★ 只取"数组前 front 个位置里第一个存活的"承伤；后排不参与承伤
+    //   死亡的前排不跳过位置，避免后排单位被误认为前排
+    let unit = null;
+    for (let i = 0; i < Math.min(S.minions[t].front, units.length); i++) {
+      if (!units[i].dead) { unit = units[i]; break; }
+    }
+    if (!unit) continue;
+    let u = minionUnitStats(t);
+    let defMul = unit.defMul !== undefined ? unit.defMul : 1;   // 伤残造物伤残等级削弱
+    let dmgNum = calcDamage(m.atk, numFrom(u.def * defMul), m.firepower, false);
+    if (td !== 1) dmgNum = numMul(dmgNum, numFrom(td));
+    let dmgVal = dmgNum.m * Math.pow(10, dmgNum.e);
+    // 不灭者：单次受击上限 = 单阶段 HP
+    if (t === 'bumie') {
+      dmgVal = Math.min(dmgVal, u.hp);
+    }
+    // ★ 伤残造物：承伤加经验（共享 S.minions.shangcan.exp）
+    if (t === 'shangcan' && dmgVal > 0) {
+      S.minions.shangcan.exp += dmgVal;
+      let need = shangcanMinionExpNeeded(S.minions.shangcan.lv + 1);
+      let levelUps = 0;   // 本次承伤连升几级
+      while (S.minions.shangcan.lv < 100 && S.minions.shangcan.exp >= need) {
+        S.minions.shangcan.exp -= need;
+        S.minions.shangcan.lv++;
+        levelUps++;
+        need = shangcanMinionExpNeeded(S.minions.shangcan.lv + 1);
+        log(`伤残造物小兵伤残等级提升至 Lv.${S.minions.shangcan.lv}。`, 'hl');
+      }
+      if (S.minions.shangcan.lv >= 100) {
+        S.minions.shangcan.exp = 0;
+      }
+      // 升级后：所有伤残造物小兵的 maxHp / atkMul / defMul 同步新等级，
+      // 伤残值上限同步到新 lv，当前伤残值 + 升级次数（不回满），
+      // ★ 和厄凛娜斯一样：伤残加的血不可恢复，当前 hp 不变（maxHp 涨，血条比例变短）
+      if (levelUps > 0) {
+        let unitsArr = S.minionUnits.shangcan;
+        let newLv = S.minions.shangcan.lv;
+        for (let i = 0; i < unitsArr.length; i++) {
+          let oldUnit = unitsArr[i];
+          let oldHp = oldUnit.hp;   // 当前 hp 不变
+          let oldSigned = oldUnit.signedForPact;
+          let fresh = makeMinionUnit('shangcan');   // 新等级下的满血、满 dv 上限
+          // ★ 保留 signedForPact 标记（makeMinionUnit 不读它，默认 false）
+          fresh.signedForPact = oldSigned;
+          // ★ 和厄凛娜斯一样：伤残加的血不可恢复，当前 hp 不变
+          //    但 recoverable 也涨了，hp 可能超过新 recoverable，夹一下
+          fresh.hp = Math.min(oldHp, fresh.recoverable);
+          // ★ 伤残值上限同步到新 lv，当前伤残值 = min(旧当前 + 升级次数, 新上限)
+          fresh.dv = Math.min((oldUnit.dv || 0) + levelUps, fresh.dvMax);
+          unitsArr[i] = fresh;
+        }
+        // ★ 重建后重新应用契约负面效果（makeMinionUnit 覆盖了 maxHp/dvMax）
+        applyShangcanPactDebuff();
+      }
+    }
+    // 游守者：护盾优先扣
+    if (t === 'youshou' && unit.shield > 0) {
+      let shieldBefore = unit.shield;
+      if (unit.shield >= dmgVal) {
+        unit.shield -= dmgVal;
+        unit.accDmg += dmgVal;
+        dmgVal = 0;
+      } else {
+        dmgVal -= unit.shield;
+        unit.accDmg += shieldBefore;
+        unit.shield = 0;
+      }
+      checkYoushouHeal(t, unit);
+    }
+    if (dmgVal > 0) {
+      // ★ 5.0.19：统一扣 HP（可为负），三类各自判断
+      unit.hp -= dmgVal;
+      if (t === 'youshou') { unit.accDmg += dmgVal; checkYoushouHeal(t, unit); }
+      if (unit.hp > 0) {
+        renderMinionPanel();
+        return false;
+      }
+      // HP ≤ 0，走各自分支
+      // 伤残造物：保留 1 血，超出 1 的部分由伤残值抵
+      if (t === 'shangcan') {
+        let needDvDmg = -unit.hp + 1;   // 需要抵的伤害 = 溢出 + 1（保留 1 血）
+        if (needDvDmg < 0) needDvDmg = 0;
+        let dvCost = needDvDmg / (unit.maxHp * 0.01);
+        if (unit.dv >= dvCost) {
+          unit.dv -= dvCost;
+          unit.hp = 1;   // 留 1 血
+          renderMinionPanel();
+          return false;
+        }
+        unit.dv = 0;
+        unit.hp = 0;
+      }
+      // 不灭者：复生值触发
+      if (t === 'bumie' && unit.revive > 0) {
+        let isSigned = unit.signedForPact === true;
+        let rate = isSigned ? (0.01 * 2 / 15) : 0.01;
+        let healAmt = unit.revive * rate * unit.maxHp;
+        unit.revive = 0;
+        unit.hp += healAmt;
+        if (unit.hp > 0) {
+          renderMinionPanel();
+          return false;
+        }
+      }
+    }
+    // 真死：标记 dead，不删数组（切休息/击杀/复活时统一复活）
+    unit.dead = true;
+    unit.deadTimer = 0;
+    unit.hp = 0;
+    let c = S.minionCombat[t];
+    c.deadThisBattle = (c.deadThisBattle || 0) + 1;
+    log(`${minionName(t)}小兵倒下了。切休息 / 击杀怪物 / 厄凛娜斯复活时复活。`, 'dmg');
+    renderMinionPanel();
+    return false;
+  }
+
+  // 2. 前排邪莲花承伤（★ 5.0.19：伤残值够 → 留 1 血；不够 → 死）
   let frontLotus = S.lotuses.find(l => l.position === 'front');
   if (frontLotus) {
-    // ★ 用邪莲花自身防御重算承伤（面板 DEF 参与计算）
     let lotusDmgNum = calcDamage(m.atk, frontLotus.def, m.firepower, false);
     if (td !== 1) lotusDmgNum = numMul(lotusDmgNum, numFrom(td));
     let lotusDmg = lotusDmgNum.m * Math.pow(10, lotusDmgNum.e);
-    // 先扣邪莲花的血
-    if (frontLotus.hp.m * Math.pow(10, frontLotus.hp.e) > lotusDmg) {
-      frontLotus.hp = numSub(frontLotus.hp, dmg);
+    let hpVal = frontLotus.hp.m * Math.pow(10, frontLotus.hp.e);
+    if (hpVal > lotusDmg) {
+      frontLotus.hp = numSub(frontLotus.hp, numFrom(lotusDmg));
       return false;
-    } else {
-      // 邪莲花血量不够，用伤残值抵挡
-      let hpVal = frontLotus.hp.m * Math.pow(10, frontLotus.hp.e);
-      let need = lotusDmg - hpVal;
-      let valuePerPoint = (frontLotus.maxHp.m * Math.pow(10, frontLotus.maxHp.e)) * 0.01;
-      let cost = need / valuePerPoint;
-      if (frontLotus.disabilityValue >= cost) {
-        frontLotus.disabilityValue -= cost;
-        frontLotus.hp = makeNum(0, 0);
-        // 邪莲花死亡
-        S.lotuses = S.lotuses.filter(l => l !== frontLotus);
-        log('前排邪莲花凋亡（承伤）。', 'dmg');
-        return false;
-      } else {
-        // 邪莲花死亡
-        S.lotuses = S.lotuses.filter(l => l !== frontLotus);
-        log('前排邪莲花凋亡（承伤）。', 'dmg');
-        return false;
-      }
     }
+    // HP 不够扣
+    let need = lotusDmg - (hpVal - 1);   // 留 1 血，超出 1 的部分由伤残值抵
+    if (need < 0) need = 0;
+    let valuePerPoint = (frontLotus.maxHp.m * Math.pow(10, frontLotus.maxHp.e)) * 0.01;
+    let cost = need / valuePerPoint;
+    if (frontLotus.disabilityValue >= cost) {
+      frontLotus.disabilityValue -= cost;
+      frontLotus.hp = numFrom(1);   // ★ 留 1 血
+      return false;
+    }
+    // 伤残值不够，死
+    frontLotus.disabilityValue = 0;
+    S.lotuses = S.lotuses.filter(l => l !== frontLotus);
+    log('前排邪莲花凋亡（承伤）。', 'dmg');
+    return false;
   }
 
-  // 没有前排邪莲花，厄凛娜斯受伤
+  // 3. 厄凛娜斯承伤
+  let dmg = calcDamage(m.atk, numFrom(S.curDef), m.firepower, false);
+  if (td !== 1) dmg = numMul(dmg, numFrom(td));
+  let dmgVal = dmg.m * Math.pow(10, dmg.e);
   addDisabilityExp(dmgVal);
-
+  // ★ 游守恢复：厄凛娜斯承受伤害累加
+  addYoushouPactAcc(numFrom(dmgVal));
   if (S.hp > dmgVal) {
     S.hp -= dmgVal;
   } else {
@@ -3138,6 +4165,17 @@ function monsterAttack() {
       S.disabilityValue -= cost;
       S.hp = 1;
     } else {
+      // ★ 5.9：伤残值不够，先扣不灭者复生值（复生值优先于死亡）
+      if (S.bumieRevive > 0) {
+        let reviveCost = need / (S.curMaxHp * 0.01);   // 复生值 1 点 = 1% maxHp
+        if (S.bumieRevive >= reviveCost) {
+          S.bumieRevive -= reviveCost;
+          S.hp = 1;
+          return false;
+        } else {
+          S.bumieRevive = 0;
+        }
+      }
       S.hp = 0;
       S.dead = true;
       S.reviveTimer = 10;
@@ -3160,8 +4198,15 @@ function revive() {
     S.disabilityValue = S.disabilityLv;
   }
   S.atkTimer = 0;
+  // ★ 被击败后重置本场输出占比
+  S.battleDamagePlayer = makeNum(0, 0);
+  S.battleDamageLotus = makeNum(0, 0);
+  S.battleDamageMinion.shangcan = makeNum(0, 0);
+  S.battleDamageMinion.youshou = makeNum(0, 0);
+  S.battleDamageMinion.bumie = makeNum(0, 0);
   $('reviveMask').style.display = 'none';
-  S.monsterLv = Math.max(1, S.maxBeaten);
+  reviveAllDeadMinions();   // ★ 厄凛娜斯复活时复活死亡小兵
+  // ★ 保持死前怪物等级不变（不再强制设为 maxBeaten）
   S.mode = 'fight';
   $('modeFight').classList.add('active');
   $('modeRest').classList.remove('active');
@@ -3183,6 +4228,40 @@ function restTick(dt) {
   if (S.disabilityUnlocked) {
     let valueRate = rate * 0.1;
     S.disabilityValue = Math.min(S.curDisabilityValueMax, S.disabilityValue + S.curDisabilityValueMax * valueRate * dt);
+  }
+  // ★ 小兵恢复：HP 速度 = 厄凛娜斯 HP 速度，伤残值/复生值速度 = 厄凛娜斯伤残值速度
+  let minionHpRate = rate;        // HP %/s
+  let minionDvRate = rate * 0.1;  // 伤残值/复生值 %/s
+  for (let t of ['shangcan', 'youshou', 'bumie']) {
+    let units = S.minionUnits[t] || [];
+    for (let unit of units) {
+      if (unit.dead) continue;   // ★ 死亡单位不恢复
+      // HP 恢复
+      // ★ 更邪修的休息只影响伤残造物小兵：休息时 HP 只恢复到 1
+      if (t === 'shangcan' && S.lvXie[6] === 1) {
+        if (unit.hp < 1) unit.hp = 1;
+      } else {
+        if (unit.hp < unit.maxHp) {
+          let recoverCap = unit.recoverable !== undefined ? unit.recoverable : unit.maxHp;
+          let heal = unit.maxHp * minionHpRate * dt;
+          unit.hp = Math.min(recoverCap, unit.hp + heal);
+        }
+      }
+      // 伤残值恢复（伤残造物）
+      if (t === 'shangcan' && unit.dvMax > 0) {
+        unit.dv = Math.min(unit.dvMax, unit.dv + unit.dvMax * minionDvRate * dt);
+      }
+      // 复生值恢复（不灭者）
+      if (t === 'bumie' && unit.reviveMax > 0) {
+        unit.revive = Math.min(unit.reviveMax, unit.revive + unit.reviveMax * minionDvRate * dt);
+      }
+      // 游守者护盾/accDmg 不回
+    }
+  }
+  // ★ 5.9 厄凛娜斯复生值恢复（和不灭者小兵同速：rate × 0.1 × max）
+  if (S.bumieReviveMax > 0) {
+    let reviveRate = rate * 0.1;
+    S.bumieRevive = Math.min(S.bumieReviveMax, S.bumieRevive + S.bumieReviveMax * reviveRate * dt);
   }
   // 怪物回血不变
   const m = S.monster;
@@ -3209,8 +4288,39 @@ function tick(dt) {
   const m = S.monster;
   if (!m) return;
 
+  // ★ 解约锁定 COST 倒计时
+  tickCostLocks(dt);
+
+  // ★ 切到伤残秘境 TAB 时，每帧刷新锁定 COST 显示（只更新 COST 相关 DOM，不重算小兵）
+  if (currentTab === 'disability' && S.lotusPactUnlocked) {
+    if ($('lp-costUsed')) $('lp-costUsed').textContent = getCostUsed();
+    if ($('lp-costLocked')) {
+      if (!S.costLocks || S.costLocks.length === 0) {
+        $('lp-costLocked').textContent = '无';
+      } else {
+        let parts = [];
+        for (let i = 0; i < S.costLocks.length; i++) {
+          let l = S.costLocks[i];
+          parts.push(`#${i+1} C${l.cost} ⏱️${Math.max(0, l.timer).toFixed(1)}s`);
+        }
+        $('lp-costLocked').textContent = parts.join(' | ');
+      }
+    }
+    if ($('lp-fullStatus')) {
+      let full = isLotusPactFull();
+      $('lp-fullStatus').textContent = full ? '已满编' : '未满编';
+      $('lp-fullStatus').style.color = full ? '#6ad58a' : '#d58a8a';
+    }
+  }
+
   // 每帧重算派生值
   recalc();
+
+  // ★ 新手引导第4步：第3步完成后，血量首次低于30%触发
+  if (starterStepLocked && S.starterTutorialProgress === 4 && S.curMaxHp > 0 && S.hp / S.curMaxHp < 0.3) {
+    starterStepLocked = false;
+    showStarterStep(4);
+  }
 
   // ★ 邪莲之种
   if (S.lotusUnlocked) {
@@ -3275,6 +4385,14 @@ function tick(dt) {
   if (S.ach[44] && S.maxBeaten >= 60 && getHintState(15) === -1 && !S.lotusPactUnlocked) {
     unlockHint(15);
   }
+  // ★ 第四阶段 · 烬叶：满编莲契地完成
+  if (S.stage === 4 && isLotusPactFull() && !S.lotusPactFullDone) {
+    S.lotusPactFullDone = true;
+    log('第四阶段 · 烬叶：完成。满编莲契地。', 'hl');
+    if (!S.cleared4) {
+      win();
+    }
+  }
   // ★ 成就44：同时至少 5 条织线、10^5 生命上限、50 伤残程度
   if (!S.ach[44]) {
     let weavingCount = 0;
@@ -3299,18 +4417,29 @@ function tick(dt) {
   // ★ 战斗模式：统一 battletimer 时间轴
   S.battletimer += dt;
 
-  // 计算各单位的先手时长和激活时刻
-  let tP = (S.normalAttack === '怨引' ? S.yuanyinRange : S.range) / m.speed; // 棘刺或怨引先手
+  // 计算所有参与单位的先手时长（绝对时间：先手越长，激活越晚）
+  let tP = (S.normalAttack === '怨引' ? S.yuanyinRange : S.range) / m.speed; // 厄凛娜斯先手
   let tM = 0;                              // 怪物先手
   let tL = 0;                              // 邪莲花先手（取最长的）
   if (S.lotusUnlocked && S.lotuses.length > 0) {
     tL = Math.max(...S.lotuses.map(l => l.range / m.speed));
   }
-  let tMax = Math.max(tP, tM, tL);
+  // ★ 三类小兵各自独立的先手时长
+  let tMinionMap = { shangcan: 0, youshou: 0, bumie: 0 };
+  for (let t of ['shangcan', 'youshou', 'bumie']) {
+    if (minionAliveCount(t) > 0) {
+      let g = minionGroupStats(t);
+      tMinionMap[t] = g.range / m.speed;
+    }
+  }
+  let tMinionMax = Math.max(tMinionMap.shangcan, tMinionMap.youshou, tMinionMap.bumie);
+  // 全局最慢单位先手（含小兵）
+  let tMaxAll = Math.max(tP, tM, tL, tMinionMax);
 
-  let atkActivateAt = tMax - tP;           // 棘刺激活时刻
-  let monsterActivateAt = tMax - tM;       // 怪物激活时刻
-  let lotusActivateAt = tMax - tL;         // 邪莲花激活时刻
+  // 所有单位的激活时刻 = 全局最慢先手 - 自己的先手时长
+  let atkActivateAt = tMaxAll - tP;
+  let monsterActivateAt = tMaxAll - tM;
+  let lotusActivateAt = tMaxAll - tL;
 
   // ★ 棘刺
   if (!S.atkActive && S.battletimer >= atkActivateAt) {
@@ -3347,7 +4476,7 @@ function tick(dt) {
   if (S.lotusUnlocked) {
     for (let l of S.lotuses) {
       // 计算这只邪莲花的激活时刻
-      let lActivateAt = tMax - (l.range / m.speed);
+      let lActivateAt = tMaxAll - (l.range / m.speed);
       if (!l.active && S.battletimer >= lActivateAt) {
         l.active = true;
         l.atkTimer = 0;
@@ -3362,13 +4491,34 @@ function tick(dt) {
     }
   }
 
+  // ★ 5.6 小兵攻击（三类各自独立的先手时长）
+  if (minionTotalAlive() > 0) {
+    for (let t of ['shangcan', 'youshou', 'bumie']) {
+      let g = minionGroupStats(t);
+      if (g.count <= 0) continue;
+      let c = S.minionCombat[t];
+      let activateAt = tMaxAll - tMinionMap[t];
+      if (!c.active && S.battletimer >= activateAt) {
+        c.active = true;
+        c.atkTimer = 0;
+      }
+      if (c.active) {
+        c.atkTimer += dt;
+        while (c.atkTimer >= g.interval) {
+          c.atkTimer -= g.interval;
+          if (minionAttack(t, m)) return;
+        }
+      }
+    }
+  }
+
   renderBattle();
 }
 
-// 通关
+// 通关（第四阶段 · 烬叶：满编莲契地）
 function win() {
   S.done = true;
-  S.cleared = true;
+  S.cleared4 = true;
   $('end').style.display = 'flex';
   $('endTime').textContent = formatDuration(S.t);
 }
@@ -3385,6 +4535,37 @@ function renderBattle() {
   renderGoal();
 
   $('s-money').textContent = fmt(S.money);
+  // ★ 5.11 战斗设置：显示/隐藏详细信息
+  let us = S.uiSettings || {};
+  let showAtk = us.showAtk !== false;
+  let showDef = us.showDef !== false;
+  let showMajorRes = us.showMajorRes !== false;
+  let showMinorRes = us.showMinorRes !== false;
+  let showInterval = us.showInterval !== false;
+  let showRange = us.showRange !== false;
+  let showDmg = us.showDmg !== false;
+  // 厄凛娜斯的行
+  let atkRow = $('s-atk') ? $('s-atk').parentElement : null;
+  if (atkRow) atkRow.style.display = showAtk ? '' : 'none';
+  let defRow = $('s-def') ? $('s-def').parentElement : null;
+  if (defRow) defRow.style.display = showDef ? '' : 'none';
+  // 主要特殊资源：伤残值、伤残程度
+  let dvRow = $('row-disability-value');
+  if (dvRow) dvRow.style.display = (S.disabilityUnlocked && showMajorRes) ? 'flex' : 'none';
+  let degRow = $('row-disability-degree');
+  if (degRow) degRow.style.display = (S.disabilityUnlocked && showMajorRes) ? 'flex' : 'none';
+  // 次要特殊资源：伤残等级
+  let lvRow = $('row-disability-lv');
+  if (lvRow) lvRow.style.display = (S.disabilityUnlocked && showMinorRes) ? 'flex' : 'none';
+  // 攻击间隔（棘刺面板里的 sk-int 行）
+  let intRow = $('sk-int') ? $('sk-int').parentElement : null;
+  if (intRow) intRow.style.display = showInterval ? '' : 'none';
+  // 攻击范围
+  let rangeRow = $('sk-range') ? $('sk-range').parentElement : null;
+  if (rangeRow) rangeRow.style.display = showRange ? '' : 'none';
+  // 实际伤害
+  let dmgRow = $('sk-dmg') ? $('sk-dmg').parentElement : null;
+  if (dmgRow) dmgRow.style.display = showDmg ? '' : 'none';
   // 攻击力：显示公式+结果，伤残等级部分绿色
   if (S.disabilityUnlocked && S.disabilityLv > 0) {
     let dLv = S.disabilityLv;
@@ -3401,14 +4582,22 @@ function renderBattle() {
   // 伤残相关行
   if (S.disabilityUnlocked) {
     let lvText;
-    if (S.disabilityLv >= S.disabilityMax) {
-      lvText = `Lv.${S.disabilityLv}/${S.disabilityMax}，EXP∞`;
+    // ★ 5.9 显示：生效[基础+额外]/总上限[disabilityMax+额外]
+    let lvDisplay;
+    if (S.disabilityLvBonus > 0) {
+      lvDisplay = `${S.disabilityLv}[${S.disabilityLvBase}+${S.disabilityLvBonus}]/${S.disabilityMax + S.disabilityLvBonus}[${S.disabilityMax}+${S.disabilityLvBonus}]`;
     } else {
-      let need = disabilityExpNeeded(S.disabilityLv + 1);
-      lvText = `Lv.${S.disabilityLv}/${S.disabilityMax}，EXP${fmtNum(S.disabilityExp)}/${need}`;
+      lvDisplay = `${S.disabilityLv}[${S.disabilityLvBase}]/${S.disabilityMax}`;
+    }
+    if (S.disabilityLvBase >= S.disabilityMax) {
+      let need = disabilityExpNeeded(S.disabilityLvBase + 1);
+      lvText = `Lv.${lvDisplay}，EXP∞[${fmtNum(S.disabilityExp)}/${need}]`;
+    } else {
+      let need = disabilityExpNeeded(S.disabilityLvBase + 1);
+      lvText = `Lv.${lvDisplay}，EXP${fmtNum(S.disabilityExp)}/${need}`;
     }
     $('s-disability-lv').textContent = lvText;
-    $('s-disability-value').textContent = `${fmtNum(S.disabilityValue)}/${S.curDisabilityValueMax}`;
+    $('s-disability-value').textContent = `${fmtNum(S.disabilityValue)}/${S.curDisabilityValueMax} | 重残时 1 → 1%maxHP`;
     let degree = S.disabilityDegree;
     let bonus = (S.damageBonus * 100).toFixed(1);
     $('s-disability-degree').textContent = `${fmtNum(degree)}→+${bonus}%`;
@@ -3416,7 +4605,7 @@ function renderBattle() {
 
   // 技能面板,包含棘刺面板
   $('sk-fp').textContent = S.firepower.toFixed(1);
-  $('sk-int').textContent = S.interval.toFixed(1) + 's';
+  $('sk-int').textContent = S.interval.toFixed(3) + 's';
   $('sk-range').textContent = S.range.toFixed(1) + 'm';
   if (m) {
     let d = calcDamage(numFrom(S.curAtk), m.def, S.firepower, true);
@@ -3470,6 +4659,27 @@ function renderBattle() {
     let dvPct = dvMax > 0 ? Math.max(0, Math.min(100, S.disabilityValue / dvMax * 100)) : 0;
     $('dvBar').style.width = dvPct + '%';
     $('dvTxt').textContent = `${fmtNum(S.disabilityValue)} / ${dvMax}`;
+    // ★ 5.9 游守恢复行
+    if ($('youshouPactRow')) {
+      if (S.pactBonus.youshouSigned > 0 && S.youshouPactAcc !== null) {
+        $('youshouPactRow').style.display = 'flex';
+        let healVal = S.pactBonus.youshouHealPct * S.curMaxHp;
+        let healPct = S.pactBonus.youshouHealPct * 100;
+        let thresholdPct = S.curMaxHp > 0 ? (S.youshouPactThreshold / S.curMaxHp * 100).toFixed(0) : '0';
+        $('youshouPactVal').textContent = `${fmtNum(S.youshouPactAcc)}/${fmtNum(S.youshouPactThreshold)}(${thresholdPct}%) | ${fmtNum(healVal)}(${healPct.toFixed(1)}%)`;
+      } else {
+        $('youshouPactRow').style.display = 'none';
+      }
+    }
+    // ★ 5.9 复生值行
+    if ($('bumieReviveRow')) {
+      if (S.pactBonus.bumieSigned > 0) {
+        $('bumieReviveRow').style.display = 'flex';
+        $('bumieReviveVal').textContent = `${fmtNum(S.bumieRevive)} / ${fmtNum(S.bumieReviveMax)}`;
+      } else {
+        $('bumieReviveRow').style.display = 'none';
+      }
+    }
   } else {
     $('disabilityValuePanel').style.display = 'none';
   }
@@ -3625,39 +4835,150 @@ function renderBattle() {
     }
   }
 
-  // ★ 本场输出占比
-  if (S.lotusUnlocked) {
-    let totalDmg = numAdd(S.battleDamagePlayer, S.battleDamageLotus);
-    $('dpsPanel').style.display = 'block';
-    if (numCmp(totalDmg, makeNum(0,0)) > 0) {
-      // 用对数算占比
-      let pLog = S.battleDamagePlayer.m > 0 ? Math.log10(S.battleDamagePlayer.m) + S.battleDamagePlayer.e : -Infinity;
-      let lLog = S.battleDamageLotus.m > 0 ? Math.log10(S.battleDamageLotus.m) + S.battleDamageLotus.e : -Infinity;
-      let maxLog = Math.max(pLog, lLog);
-      let pVal = pLog === -Infinity ? 0 : Math.pow(10, pLog - maxLog);
-      let lVal = lLog === -Infinity ? 0 : Math.pow(10, lLog - maxLog);
-      let totalVal = pVal + lVal;
-      let pPct = totalVal > 0 ? (pVal / totalVal) * 100 : 0;
-      let lPct = totalVal > 0 ? (lVal / totalVal) * 100 : 0;
-      $('dpsBarPlayer').style.width = pPct + '%';
-      $('dpsBarLotus').style.width = lPct + '%';
-      $('dpsPlayer').textContent = `${fmt(S.battleDamagePlayer)}，${pPct.toFixed(1)}%`;
-      $('dpsLotus').textContent = `${fmt(S.battleDamageLotus)}，${lPct.toFixed(1)}%`;
-    } else {
-      $('dpsBarPlayer').style.width = '0%';
-      $('dpsBarLotus').style.width = '0%';
-      $('dpsPlayer').textContent = '0，0%';
-      $('dpsLotus').textContent = '0，0%';
+  // ★ 5.9 魔神技【千年莲华之契】
+  if (S.ach[51]) {
+    $('skill-pact').style.display = 'block';
+    // 伤残造物
+    let scSigned = S.minions.shangcan.signed || 0;
+    let scLv = S.minions.shangcan.lv || 0;
+    let scSum = scSigned * scLv;
+    $('pact-sc-info').textContent = `${scSigned}人（${scSum}总伤残值上限）`;
+    $('pact-sc-bonus').textContent = scSigned > 0
+      ? `→+${Math.floor(scSum*0.10)}伤残等级上限 & +${Math.floor(scSum*0.02)}额外伤残等级`
+      : '—';
+    // 游守者
+    let ysSigned = S.minions.youshou.signed || 0;
+    $('pact-ys-info').textContent = `${ysSigned}人`;
+    $('pact-ys-bonus').textContent = ysSigned > 0
+      ? `→+${ysSigned*10}伤残等级上限；厄凛娜斯每累计400%生命上限的伤害，恢复${(ysSigned*2)}%真实生命上限的生命值`
+      : '—';
+    // 不灭者
+    let bmSigned = S.minions.bumie.signed || 0;
+    let bmReviveSum = 0;
+    for (let u of (S.minionUnits.bumie || [])) {
+      if (u.signedForPact) bmReviveSum += (u.reviveMax || 0);
     }
+    $('pact-bm-info').textContent = `${bmSigned}人（${bmReviveSum}总复生值）`;
+    $('pact-bm-bonus').textContent = bmSigned > 0
+      ? `→+${Math.floor(bmReviveSum*0.50)}伤残等级上限 & +${Math.floor(bmReviveSum*0.10)}复生值上限`
+      : '—';
+  } else {
+    $('skill-pact').style.display = 'none';
+  }
+  // ★ 5.17 输出占比板块（性能优化：由 uiSettings.showDps 控制）
+  if (S.uiSettings.showDps !== false) {
+    renderDpsPanel();
   } else {
     $('dpsPanel').style.display = 'none';
+  }
+}
+
+// ★ 5.17 输出占比板块（从 renderBattle 抽出，便于性能优化开关跳过）
+function renderDpsPanel() {
+  if (!S.lotusUnlocked) {
+    $('dpsPanel').style.display = 'none';
+    return;
+  }
+  const m = S.monster;
+  let entries = [];
+  if (S.lianqiLv[11] > 0) {
+    entries = [
+      { key: 'Player', d: S.battleDamagePlayer },
+      { key: 'Lotus',  d: S.battleDamageLotus },
+      { key: 'Sc',     d: S.battleDamageMinion.shangcan },
+      { key: 'Ys',     d: S.battleDamageMinion.youshou },
+      { key: 'Bm',     d: S.battleDamageMinion.bumie },
+    ];
+  } else {
+    entries = [
+      { key: 'Player', d: S.battleDamagePlayer },
+      { key: 'Lotus',  d: S.battleDamageLotus },
+    ];
+  }
+  $('dpsPanel').style.display = 'block';
+  let showMinion = S.lianqiLv[11] > 0;
+  for (let k of ['Sc', 'Ys', 'Bm']) {
+    let row = $('dpsRow' + k);
+    if (row) row.style.display = showMinion ? '' : 'none';
+  }
+  // 用对数算占比
+  let maxLog = -Infinity;
+  for (let e of entries) {
+    if (e.d.m > 0) maxLog = Math.max(maxLog, Math.log10(e.d.m) + e.d.e);
+  }
+  let totalVal = 0;
+  for (let e of entries) {
+    e.val = e.d.m > 0 ? Math.pow(10, Math.log10(e.d.m) + e.d.e - maxLog) : 0;
+    totalVal += e.val;
+  }
+  // 详情
+  let detailMap = {};
+  if (m) {
+    // 厄凛娜斯
+    let first = (S.normalAttack === '怨引' ? S.yuanyinRange : S.range) / m.speed;
+    let dmg = calcDamage(numFrom(S.curAtk), m.def, S.firepower, true);
+    let td = timeDomainMultiplier();
+    if (td !== 1) dmg = numMul(dmg, numFrom(td));
+    if (S.damageBonus > 0) dmg = numMul(dmg, numFrom(1 + S.damageBonus));
+    detailMap.Player = `先手${first.toFixed(1)}s，(${fmt(dmg)})/${S.interval.toFixed(1)}s`;
+    // 邪莲花
+    let bloomed = S.lotuses.filter(l => l.bloomed && l.active);
+    let n = bloomed.length;
+    if (n > 0) {
+      let sample = bloomed[0];
+      let firstL = Math.max(...bloomed.map(l => l.range / m.speed));
+      let totalDmg = makeNum(0, 0);
+      for (let l of bloomed) {
+        let xieMul = 1 + S.lvXie[8] * 0.07;
+        let effAtk = xieMul !== 1 ? numMul(l.atk, numFrom(xieMul)) : l.atk;
+        let ld = calcDamage(effAtk, m.def, l.firepower, true);
+        if (td !== 1) ld = numMul(ld, numFrom(td));
+        if (S.damageBonus > 0) ld = numMul(ld, numFrom(1 + S.damageBonus));
+        totalDmg = numAdd(totalDmg, ld);
+      }
+      detailMap.Lotus = `${n}个 | 先手${firstL.toFixed(1)}s，共计(${fmt(totalDmg)})/${sample.interval.toFixed(1)}s`;
+    } else {
+      detailMap.Lotus = `0个 | —`;
+    }
+    // 三类小兵
+    for (let t of ['shangcan', 'youshou', 'bumie']) {
+      let key = t === 'shangcan' ? 'Sc' : t === 'youshou' ? 'Ys' : 'Bm';
+      let aliveN = minionAliveCount(t);
+      let frontN = S.minions[t].front || 0;
+      let backN = Math.max(0, aliveN - frontN);
+      let g = minionGroupStats(t);
+      if (aliveN > 0) {
+        let firstM = g.range / m.speed;
+        let mdmg = calcDamage(numFrom(g.atk), m.def, g.firepower, true);
+        if (td !== 1) mdmg = numMul(mdmg, numFrom(td));
+        if (t === 'shangcan') {
+          let degInfo = getShangcanDegreeByState();
+          if (degInfo.weightedBonus > 0) mdmg = numMul(mdmg, numFrom(1 + degInfo.weightedBonus / 100));
+        }
+        detailMap[key] = `❤️${aliveN} 前${frontN} 后${backN} | 先手${firstM.toFixed(1)}s，共计(${fmt(mdmg)})/${g.interval.toFixed(1)}s`;
+      } else {
+        detailMap[key] = `❤️${aliveN} 前${frontN} 后${backN} | —`;
+      }
+    }
+  }
+  if (totalVal > 0) {
+    for (let e of entries) {
+      let pct = (e.val / totalVal) * 100;
+      $('dpsBar' + e.key).style.width = pct + '%';
+      $('dps' + e.key).textContent = `${detailMap[e.key] || ''} | ${fmt(e.d)}，${pct.toFixed(1)}%`;
+    }
+  } else {
+    for (let e of entries) {
+      $('dpsBar' + e.key).style.width = '0%';
+      $('dps' + e.key).textContent = `${detailMap[e.key] || ''} | 0，0%`;
+    }
   }
 }
 
 // 阶段横条
 function renderGoal() {
   // 终局条件（固定）
-  let finalGoal = `终局：击败 <b>60</b> 级怪物`;
+  let finalGoal = `终局：满编莲契地（COST 达到 20）`;
   // 当前阶段
   let stageText = '';
   if (S.stage === 1) {
@@ -3682,8 +5003,15 @@ function renderGoal() {
     } else {
       stageText = `第三阶段 · 邪茎：击败 <b>60</b> 级怪物（当前 ${S.maxBeaten}/60）`;
     }
+  } else if (S.stage === 4) {
+    if (isLotusPactFull()) {
+      stageText = `<span class="done">第四阶段 · 烬叶：完成</span>`;
+    } else {
+      stageText = `第四阶段 · 烬叶：满编莲契地（COST 上限与已用达到 20，当前 上限 ${getCostMax()} / 已用 ${getCostUsed()}，去伤残秘境看看莲契地）`;
+    }
   }
-  $('goal1').innerHTML = finalGoal + ' &nbsp;|&nbsp; ' + stageText;
+  $('goal1').innerHTML = finalGoal + ' &nbsp;|&nbsp; ' + stageText +
+    ' &nbsp;|&nbsp; <span style="color:#ff6ad5;">支持作者：</span><a href="https://ifdian.net/a/SCQRMZWSH" target="_blank" rel="noopener" style="color:#6ad58a;text-decoration:none;">https://ifdian.net/a/SCQRMZWSH</a>';
   $('goal2').innerHTML = '';
 }
 
@@ -3727,6 +5055,25 @@ function renderUpgradeTab() {
     }
     if ($('c' + i)) $('c' + i).textContent = fmt(shownCost);
     if ($('l' + i)) $('l' + i).textContent = replaced ? ('织线 Lv.' + S['weaving' + i]) : ('Lv.' + S.lv[i]);
+    // ★ 5.0.24 萌生4：动态生成效果描述（单栏版）
+    if (i === 4 && $('up' + i)) {
+      let n = S.lv[4];
+      let Sn = -Math.max(0.8 * (1 - Math.pow(n + 1, -0.547)), 0);
+      let curInterval = Math.max(0.2, 1.0 + Sn);
+      let curSpeed = 1.0 / curInterval;
+      let SnNext = -Math.max(0.8 * (1 - Math.pow(n + 2, -0.547)), 0);
+      let nextInterval = Math.max(0.2, 1.0 + SnNext);
+      let nextSpeed = 1.0 / nextInterval;
+      let intervalReduce = curInterval - nextInterval;
+      let speedMul = nextSpeed / curSpeed;
+      let descEl = $('up4').querySelector('.desc');
+      if (descEl) {
+        let html = `价格：100000 × 1.5^n，上限5次<br>`;
+        html += `当前 Lv.${n}：间隔 <span style="color:#6ad58a">-${(1.0 - curInterval).toFixed(3)}s</span>，攻速 <span style="color:#6ad58a">×${curSpeed.toFixed(3)}</span>`;
+        html += `<br>下级减少量：<span style="color:#6ad58a">-${intervalReduce.toFixed(3)}s</span>，相当于攻击速度 <span style="color:#6ad58a">×${speedMul.toFixed(3)}</span>`;
+        descEl.innerHTML = html;
+      }
+    }
     // 织线生效的按钮禁用
     if (replaced) {
       if ($('up' + i)) {
@@ -3757,6 +5104,28 @@ function renderUpgradeTab() {
     }
     if ($('c' + i + 'b')) $('c' + i + 'b').textContent = fmt(shownCost);
     if ($('l' + i + 'b')) $('l' + i + 'b').textContent = replaced ? ('织线 Lv.' + S['weaving' + i]) : ('Lv.' + S.lv[i]);
+    // ★ 5.0.24 萌生4：动态生成效果描述（两栏版）
+    if (i === 4 && $('up' + i + 'b')) {
+      let n = S.lv[4];
+      let Sn = -Math.max(0.8 * (1 - Math.pow(n + 1, -0.547)), 0);
+      let curInterval = Math.max(0.2, 1.0 + Sn);
+      let curSpeed = 1.0 / curInterval;
+      // 下一级相对当前级的增幅（n → n+1）
+      let SnNext = -Math.max(0.8 * (1 - Math.pow(n + 2, -0.547)), 0);
+      let nextInterval = Math.max(0.2, 1.0 + SnNext);
+      let nextSpeed = 1.0 / nextInterval;
+      // 间隔减少量 = 当前间隔 - 下一级间隔（正数表示减少）
+      let intervalReduce = curInterval - nextInterval;
+      // 攻速倍率 = 下一级攻速 / 当前攻速
+      let speedMul = nextSpeed / curSpeed;
+      let descEl = $('up4b').querySelector('.desc');
+      if (descEl) {
+        let html = `价格：100000 × 1.5^n，上限5次<br>`;
+        html += `当前 Lv.${n}：间隔 <span style="color:#6ad58a">-${(1.0 - curInterval).toFixed(3)}s</span>，攻速 <span style="color:#6ad58a">×${curSpeed.toFixed(3)}</span>`;
+        html += `<br>下级减少量：<span style="color:#6ad58a">-${intervalReduce.toFixed(3)}s</span>，相当于攻击速度 <span style="color:#6ad58a">×${speedMul.toFixed(3)}</span>`;
+        descEl.innerHTML = html;
+      }
+    }
     if (replaced) {
       if ($('up' + i + 'b')) {
         $('up' + i + 'b').disabled = true;
@@ -3930,6 +5299,7 @@ function renderUpgradeTab() {
   } else {
     if ($('panel-xie')) $('panel-xie').style.display = 'none';
   }
+  // ★ 5.3 小兵面板在伤残秘境 TAB，由 renderDisabilityTab / renderMinionPanel 负责
   // ★ 莲契地（邪茎10）：第三阶段完成 + 成就44 后解锁
   if ($('ux10')) {
     let canShow10 = (S.maxBeaten >= 60) && S.ach[44];
@@ -3966,11 +5336,12 @@ function renderAchievementTab() {
     { id: 31, name: '万血战士', cond: '厄凛娜斯的生命值达到 10000（包括不可恢复的部分）。', reward: '解锁技能【邪莲之种】，并解锁很多关于它的升级。' },
     { id: 32, name: '火力压制', cond: '满级升级 · 残根9。', reward: '邪莲之种的存储上限和存在上限 +1。' },
     { id: 33, name: '满级，伤残大佬', cond: '伤残等级到达 100。', reward: '解锁伤残技【怨引】。' },
-    { id: 34, name: '打破满分', cond: '伤残等级超过 100。', reward: '伤残等级升级所需经验公式改为：等级 ≤ 140 时为 1；等级 > 140 时为 (伤残等级-140)^2。' },
+    { id: 34, name: '打破满分', cond: '伤残等级超过 100。', reward: '伤残等级升级所需经验公式改为：((伤残等级/1.17)+1)^2。' },
     { id: 41, name: '怎么这么硬', cond: '首次击败 51 级怪物。', reward: '解锁穿透类型的技能。' },
     { id: 42, name: '难不成你还要抹除"满级"设定？', cond: '满级升级 · 邪茎1。', reward: '解锁1个和抹除者有关的升级。' },
     { id: 43, name: '十万次心跳', cond: '最终生命上限到达 10^5。', reward: '织线 · 萌生3 数量 + 邪茎7 等级；解锁织线 · 残根1 与 织线 · 邪茎7。' },
     { id: 44, name: '舞舞舞', cond: '同时至少拥有 5 条织线、10^5 点生命上限和 50 伤残程度。', reward: '凄残币获取 ×4。第三阶段目标完成后，升级 TAB 会有新变化。' },
+    { id: 51, name: '千年莲华之契', cond: '解锁莲契地。', reward: '解锁魔神技【千年莲华之契】。' },
 
   ];
   // 按 id 排序：11,12,13,14,21,22...
@@ -3987,17 +5358,86 @@ function renderAchievementTab() {
   }
   $('achGrid').innerHTML = html;
 }
-
+// ★ 5.11 战斗设置开关绑定
+function initBattleSettings() {
+  let map = {
+    'set-showAtk': 'showAtk',
+    'set-showDef': 'showDef',
+    'set-showMajorRes': 'showMajorRes',
+    'set-showMinorRes': 'showMinorRes',
+    'set-showInterval': 'showInterval',
+    'set-showRange': 'showRange',
+    'set-showDmg': 'showDmg',
+  };
+  for (let id in map) {
+    let el = $(id);
+    if (!el) continue;
+    el.checked = S.uiSettings[map[id]] !== false;
+    el.onchange = () => {
+      S.uiSettings[map[id]] = el.checked;
+      refreshAfterSettingsChange();
+    };
+  }
+  let avg = $('set-degree-avg');
+  let each = $('set-degree-each');
+  if (avg && each) {
+    let val = S.uiSettings.degreeDisplay || 'average';
+    avg.checked = (val === 'average');
+    each.checked = (val === 'each');
+    avg.onchange = () => { if (avg.checked) { S.uiSettings.degreeDisplay = 'average'; refreshAfterSettingsChange(); } };
+    each.onchange = () => { if (each.checked) { S.uiSettings.degreeDisplay = 'each'; refreshAfterSettingsChange(); } };
+  }
+  let pp = $('set-pact-protect');
+  if (pp) {
+    pp.value = S.uiSettings.pactProtect || 'any';
+    pp.onchange = () => {
+      S.uiSettings.pactProtect = pp.value;
+      log(`签约&解约保护设为：${pp.selectedOptions[0].textContent}。`);
+    };
+  }
+  let sd = $('set-showDps');
+  if (sd) {
+    sd.checked = S.uiSettings.showDps !== false;
+    sd.onchange = () => {
+      S.uiSettings.showDps = sd.checked;
+      renderBattle();   // 立即刷新显示/隐藏
+      log(`输出占比板块：${sd.checked ? '展示' : '隐藏（性能优化）'}。`);
+    };
+  }
+}
+function refreshAfterSettingsChange() {
+  renderBattle();
+  renderMinionPanel();
+  if (S.disabilityUnlocked) renderDisabilityTab();
+}
 // 选项 TAB
 function renderOptionsTab() {
+  initBattleSettings();   // ★ 5.11 刷新开关状态
   const m = S.monster;
   $('o-money').textContent = fmt(S.money);
   $('o-atk').textContent = fmtNum(S.curAtk);
   $('o-def').textContent = fmtNum(S.curDef);
   $('o-hp').textContent = `${fmtNum(S.hp)} / ${fmtNum(S.curMaxHp)}`;
   $('o-first').textContent = (S.range / (m ? m.speed : 1)).toFixed(1) + 's';
-  $('o-stage').textContent = S.stage === 1 ? '第一阶段 · 萌生' : S.stage === 2 ? '第二阶段 · 残根' : '第三阶段 · 邪茎';
-  $('o-goal').textContent = S.stage === 1 ? '10^7 凄残币' : S.stage === 2 ? '100 级伤残等级' : '击败 60 级怪物';
+  if (S.stage === 1) {
+    $('o-stage').textContent = '第一阶段 · 萌生';
+    $('o-goal').textContent = '10^7 凄残币';
+  } else if (S.stage === 2) {
+    $('o-stage').textContent = '第二阶段 · 残根';
+    $('o-goal').textContent = '100 级伤残等级';
+  } else if (S.stage === 3) {
+    $('o-stage').textContent = '第三阶段 · 邪茎';
+    $('o-goal').textContent = '击败 60 级怪物';
+  } else if (S.stage === 4) {
+    $('o-stage').textContent = '第四阶段 · 烬叶';
+    $('o-goal').textContent = '满编莲契地（COST 达到 20）';
+  } else if (S.stage === 5) {
+    $('o-stage').textContent = '第五阶段 · ？？？';
+    $('o-goal').textContent = '别催了！第五阶段还没更新呢！';
+  } else {
+    $('o-stage').textContent = `你是不是改存档了？第 ${S.stage} 阶段还不存在呢`;
+    $('o-goal').textContent = '源之初都不知道这阶段目标是啥';
+  }
   $('playTime').textContent = formatDuration(S.t);
   $('saveCount').textContent = getSaveCount();
   $('autosave-interval').onchange = () => {
@@ -4042,7 +5482,42 @@ function renderDisabilityTab() {
   // 伤残程度
   $('df-degree').innerHTML =
     `10×(lg(${fmtNum(S.curMaxHp)})-lg(${fmtNum(S.hp)})) = <b>${fmtNum(S.disabilityDegree)}</b>，伤害+${(S.damageBonus*100).toFixed(1)}%`;
+
+  // ★ 5.2 莲契地板块
+  let lpPanel = $('lotusPactPanel');
+  if (!lpPanel) return;
+  if (!S.lotusPactUnlocked) {
+    lpPanel.style.display = 'none';
+    return;
+  }
+  lpPanel.style.display = 'block';
+  $('lp-costMax').textContent = getCostMax();
+  $('lp-costUsed').textContent = getCostUsed();
+  let full = isLotusPactFull();
+  $('lp-fullStatus').textContent = full ? '已满编' : '未满编';
+  $('lp-fullStatus').style.color = full ? '#6ad58a' : '#d58a8a';
+  // 莲契 11
+  let n11 = S.lianqiLv[11];
+  let c11 = costLianqi11(n11);
+  $('lpl11').textContent = 'Lv.' + n11;
+  $('lpc11').textContent = fmt(c11);
+  $('lp11').disabled = numCmp(S.money, c11) < 0;
+  // 莲契 12：解锁条件 n11 > 0
+  let lp12 = $('lp12');
+  if (n11 > 0) {
+    lp12.style.display = 'block';
+    let n12 = S.lianqiLv[12];
+    let c12 = costLianqi12(n12);
+    $('lpl12').textContent = 'Lv.' + n12;
+    $('lpc12').textContent = fmt(c12);
+    lp12.disabled = numCmp(S.money, c12) < 0;
+  } else {
+    lp12.style.display = 'none';
+  }
+  // ★ 5.3 渲染小兵面板
+  renderMinionPanel();
 }
+// 注：initBattleSettings 在 startGame / deserialize 里调一次即可
 
 function formatDuration(sec) {
   const d = Math.floor(sec / 86400);
@@ -4077,7 +5552,17 @@ function buy(idx) {
   if (idx === 1) { S.rawAtk += 1; log('攻击力 +1。'); }
   if (idx === 2) { S.rawDef += 1; log('防御力 +1。'); }
   if (idx === 3) { log('生命值 +10。'); }
-  if (idx === 4) { S.interval = Math.max(0.5, S.interval - 0.1); log('棘刺间隔 -0.1s。'); }
+  if (idx === 4) {
+    // ★ 5.0.24：闭式重算总效果，不逐级累减，避免浮点误差累积
+    let n = S.lv[4];
+    let Sn = -Math.max(0.8 * (1 - Math.pow(n + 1, -0.547)), 0);
+    S.interval = Math.max(0.2, 1.0 + Sn);
+    log(`棘刺间隔重算：${S.interval.toFixed(3)}s（Lv.${n}）。`);
+  }
+  // ★ 新手引导第7步：买了萌生4 即完成
+  if (idx === 4 && starterStepCurrent === 7) {
+    starterStepComplete(7);
+  }
   if (idx === 5) { S.firepower += 0.1; log('棘刺火力 +0.1。'); }
   if (idx === 6) { log(`快速休息 Lv.${S.lv[6]}。`); }
 
@@ -4197,18 +5682,18 @@ function buyXie(idx) {
     S.lvXie[6] = S.lvXie[6] === 0 ? 1 : 0;
     S.tutorial10Unlocked = true;   // ★ 买过即永久解锁教程10
     if (S.lvXie[6] === 1) {
-      log('更邪修的休息：已激活。休息将不会恢复生命值。', 'hl');
+      log('伤残造物 · 更邪修的休息：已激活。厄凛娜斯和伤残造物小兵休息将只会恢复至1点生命值。', 'hl');
     } else {
-      log('更邪修的休息：已关闭。休息恢复正常。', 'hl');
+      log('伤残造物 · 更邪修的休息：已关闭。休息恢复正常。', 'hl');
     }
   } else {
     S.lvXie[idx]++;
   }
 
   if (idx === 1) {
-    S.disabilityLv += 10;
-    S.disabilityMax += 10;
-    log(`伤残突破 Lv.${S.lvXie[1]}：伤残等级 +10。`);
+    S.disabilityLvBase += 10;
+    // disabilityMax 由 recalc 重算（100 + lvXie1×10 + pactMaxAdd），这里不手动加
+    log(`伤残突破 Lv.${S.lvXie[1]}：伤残等级上限 +10。`);
     // ★ 成就33 检查
     if (S.disabilityLv >= 100 && !S.ach[33]) {
       completeAchievement(33);
@@ -4260,14 +5745,762 @@ function buyXie(idx) {
   renderBattle();
 }
 
+// ★ 莲契地解锁后的显示逻辑（不扣钱，供 buyLotusPact 和 deserialize 共用）
+function applyLotusPactUnlock() {
+  markHintSeen(15);   // 莲契地购买成功，标记已看
+  // 进入第四阶段 · 烬叶
+  let firstTime = (S.stage < 4);
+  if (S.stage < 4) {
+    S.stage = 4;
+    log('第四阶段 · 烬叶：开始。目标：满编莲契地（COST 上限与已用达到 20）。', 'hl');
+  }
+  // 引导查看伤残秘境 TAB（条目 16）
+  unlockHint(16);
+  // ★ 只在首次进入第四阶段时弹「莲契地已解锁」（读档补跑时不弹）
+  if (firstTime) {
+    log('莲契地已解锁。属于厄凛娜斯的，莲契地。', 'hl');
+  }
+  // ★ 5.2 刷新莲契地板块
+  renderDisabilityTab();
+  // ★ 5.3 刷新小兵面板
+  renderMinionPanel();
+  // ★ 5.9 成就 51：解锁莲契地时完成
+  if (!S.ach[51]) completeAchievement(51);
+}
+
+
+// ★★★ 5.3 莲契小兵 ★★★
+// 雇佣 1 个小兵（type: 'shangcan'|'youshou'|'bumie'）
+function hireMinion(type) {
+  if (!S.lotusPactUnlocked) return;
+  if (S.mode !== 'rest') {
+    log('只能在休息模式下雇佣小兵。', 'dmg');
+    return;
+  }
+  if (getCostUsedEffective() >= getCostMax()) {
+    log('COST 已满（含解约锁定），无法雇佣。请先升级莲契 11 提高上限，或等待锁定解除。', 'dmg');
+    return;
+  }
+  S.minions[type].count++;
+  // ★ 往 minionUnits 里 push 一个新小兵
+  if (!S.minionUnits[type]) S.minionUnits[type] = [];
+  let newUnit = makeMinionUnit(type);
+  // 如果当前签约数 > 0，新雇佣的排在末尾，不是签约的（signedForPact=false）
+  S.minionUnits[type].push(newUnit);
+  // （生死簿已删除，无需同步）
+  reassignSignedFlags(type);
+  applyAllPactDebuffs();
+  log(`雇佣 1 个${minionName(type)}小兵。COST 已用 ${getCostUsed()} / ${getCostMax()}。`, 'hl');
+  renderMinionPanel();
+  renderUpgradeTab();
+  renderBattle();
+  renderGoal();   // ★ 第四阶段进度条同步
+}
+// 实际执行解雇（wasSigned = 是否解雇的已签约小兵）
+function doFire(type, wasSigned) {
+  if (S.minions[type].count <= 0) return;
+  let arr = S.minionUnits[type];
+  if (!arr || arr.length <= 0) return;
+  let total = arr.length;
+  let signed = S.minions[type].signed || 0;
+  let unsignedCount = Math.max(0, total - signed);
+  // 判定移除顺序（与 fireMinion 判定一致）：死亡 → 未签约 → 已签约
+  let deadIdx = -1;
+  for (let i = arr.length - 1; i >= 0; i--) {
+    if (arr[i].dead) { deadIdx = i; break; }
+  }
+  if (deadIdx >= 0) {
+    arr.splice(deadIdx, 1);          // ① 死亡
+  } else if (unsignedCount > 0) {
+    arr.pop();                        // ② 未签约
+  } else {
+    S.minions[type].signed--;         // ③ 已签约
+    addCostLock(1);
+    arr.pop();
+  }
+  S.minions[type].count--;
+  if (S.minions[type].signed > S.minions[type].count) S.minions[type].signed = S.minions[type].count;
+  if (S.minions[type].front > S.minions[type].count) S.minions[type].front = S.minions[type].count;
+  reassignSignedFlags(type);
+  applyAllPactDebuffs();
+  if (wasSigned) {
+    log(`解雇 1 个已签约的${minionName(type)}小兵（按解约处理），锁定 1 COST 60 秒。COST 已用 ${getCostUsed()} / ${getCostMax()}。`, 'dmg');
+  } else {
+    log(`解雇 1 个${minionName(type)}小兵。COST 已用 ${getCostUsed()} / ${getCostMax()}。`, 'hl');
+  }
+  renderMinionPanel();
+  renderUpgradeTab();
+  renderBattle();
+  renderGoal();
+}
+// 解雇 1 个小兵（优先级：死亡 → 未签约 → 已签约；已签约按解约处理，冻结 1 COST 60s，且弹确认）
+function fireMinion(type) {
+  if (!S.lotusPactUnlocked) return;
+  if (S.mode !== 'rest') {
+    log('只能在休息模式下解雇活着的小兵。', 'dmg');
+    return;
+  }
+  if (S.minions[type].count <= 0) return;
+  if (!S.minionUnits[type] || S.minionUnits[type].length <= 0) return;
+  let arr = S.minionUnits[type];
+  let total = arr.length;
+  let signed = S.minions[type].signed || 0;
+  let unsignedCount = Math.max(0, total - signed);
+  let hasDead = false;
+  for (let i = arr.length - 1; i >= 0; i--) {
+    if (arr[i].dead) { hasDead = true; break; }
+  }
+  // ① 有死亡 / ② 有未签约：直接执行，不弹窗
+  if (hasDead || unsignedCount > 0) {
+    doFire(type, false);
+    return;
+  }
+  // ③ 全部已签约：按解约处理，走保护档位 + 确认窗
+  let typeName = minionTypeName(type);
+  let th = pactProtectThreshold();
+  if (th === -1) { doFire(type, true); return; }
+  if (th === 0 || 1 >= th) {
+    let html = `是否将 <b style="color:#ff4444">1</b> 个已签约的<b style="color:#ff4444">${typeName}</b>解雇（按解约处理）？这将<b style="color:#ff4444">自动解雇</b>他们，并且使他们原本占用的COST（共 <b style="color:#ff4444">1</b> 点）<b style="color:#ff4444">锁定60秒</b>——这是<b style="color:#ff4444">背叛厄凛娜斯的代价</b>`;
+    showPactConfirm(html, () => { doFire(type, true); });
+    return;
+  }
+  doFire(type, true);
+}
+// 兵种中文名（用于确认窗）
+function minionTypeName(type) {
+  return type === 'shangcan' ? '伤残造物' : type === 'youshou' ? '游守者' : '不灭者';
+}
+// 保护档位阈值：返回本次操作 COST 达到多少才弹窗；0 表示"任何"都弹；-1 表示关闭
+function pactProtectThreshold() {
+  let v = (S.uiSettings && S.uiSettings.pactProtect) || 'any';
+  if (v === 'any') return 0;
+  if (v === 'close') return -1;
+  if (v === '2') return 2;
+  if (v === '5') return 5;
+  if (v === '10') return 10;
+  return 0;
+}
+// 解约实际执行：targetSigned 为目标签约数（解约的小兵按解雇处理）
+function doUnpact(type, targetSigned) {
+  let old = S.minions[type].signed || 0;
+  let target = Math.max(0, Math.min(S.minions[type].count, targetSigned));
+  if (target >= old) return;
+  let reduced = old - target;
+  addCostLock(reduced);   // 冻结 reduced 点 COST 60s
+  // ★ 解约的小兵按解雇处理：count--，从 minionUnits 移除，COST 立刻释放（被锁定抵消）
+  for (let i = 0; i < reduced; i++) {
+    if (S.minions[type].count <= 0) break;
+    S.minions[type].count--;
+    let arr = S.minionUnits[type] || [];
+    let deadIdx = -1;
+    for (let j = arr.length - 1; j >= 0; j--) {
+      if (arr[j].dead) { deadIdx = j; break; }
+    }
+    if (deadIdx >= 0) arr.splice(deadIdx, 1);
+    else arr.pop();
+  }
+  // 解约后 signed 夹到新 count
+  S.minions[type].signed = Math.min(target, S.minions[type].count);
+  if (S.minions[type].front > S.minions[type].count) S.minions[type].front = S.minions[type].count;
+  reassignSignedFlags(type);
+  applyAllPactDebuffs();
+  log(`解约并解雇 ${reduced} 个${minionTypeName(type)}，锁定 ${reduced} COST 60 秒。`, 'dmg');
+  renderMinionPanel();
+  renderUpgradeTab();
+  renderBattle();
+  renderGoal();
+}
+// 签约实际执行
+function doSign(type, targetSigned) {
+  let old = S.minions[type].signed || 0;
+  let target = Math.max(0, Math.min(S.minions[type].count, targetSigned));
+  if (target === old) return;
+  S.minions[type].signed = target;
+  if (target > old) {
+    log(`签约 ${target - old} 个${minionTypeName(type)}。`, 'hl');
+  }
+  reassignSignedFlags(type);
+  applyAllPactDebuffs();
+  renderMinionPanel();
+}
+// 确认窗
+let pactConfirmOnOk = null;
+function showPactConfirm(html, onOk) {
+  $('pactConfirmText').innerHTML = html;
+  $('pactConfirmOverlay').style.display = 'flex';
+  pactConfirmOnOk = onOk;
+}
+function closePactConfirm() {
+  $('pactConfirmOverlay').style.display = 'none';
+  pactConfirmOnOk = null;
+}
+// 设置签约人数（delta 语义：数字 = 相对变化量，'all' = 全部解约）
+function setMinionSigned(type, delta) {
+  if (S.mode !== 'rest') return;
+  let max = S.minions[type].count;
+  let old = S.minions[type].signed || 0;
+  let target;
+  let isAll = false;
+  if (delta === 'all') {
+    target = 0;
+    isAll = true;
+  } else {
+    target = old + parseInt(delta, 10);
+  }
+  target = Math.max(0, Math.min(max, target));
+  if (target === old) return;
+  let typeName = minionTypeName(type);
+  // 解约
+  if (target < old) {
+    let reduced = old - target;
+    // 保护档位
+    let th = pactProtectThreshold();
+    if (th === -1) { doUnpact(type, target); return; }
+    if (th === 0 || reduced >= th) {
+      let countText = isAll ? '所有' : `${reduced} 个`;
+      let html = `是否将（<b style="color:#ff4444">${countText}</b>）已签约的<b style="color:#ff4444">${typeName}</b>解约？这将<b style="color:#ff4444">自动解雇</b>他们，并且使他们原本占用的COST（共 <b style="color:#ff4444">${reduced}</b> 点）<b style="color:#ff4444">锁定60秒</b>——这是<b style="color:#ff4444">背叛厄凛娜斯的代价</b>`;
+      showPactConfirm(html, () => { doUnpact(type, target); });
+      return;
+    }
+    doUnpact(type, target);
+    return;
+  }
+  // 签约
+  let added = target - old;
+  let th = pactProtectThreshold();
+  if (th === -1) { doSign(type, target); return; }
+  if (th === 0 || added >= th) {
+    let html = `是否将 <b style="color:#ff4444">${added}</b> 个 <b style="color:#ff4444">${typeName}</b> 签订【千年莲华之契】？这将让他们<b style="color:#ff4444">承受负面效果</b>，但是厄凛娜斯获得一定增益。但是在解约时将<b style="color:#ff4444">自动解雇</b>他们，并且使他们原本占用的COST（共 <b style="color:#ff4444">${added}</b> 点）<b style="color:#ff4444">锁定60秒</b>——这是<b style="color:#ff4444">背叛厄凛娜斯的代价</b>`;
+    showPactConfirm(html, () => { doSign(type, target); });
+    return;
+  }
+  doSign(type, target);
+}
+$('pactConfirmOk').onclick = () => {
+  let fn = pactConfirmOnOk;
+  closePactConfirm();
+  if (fn) fn();
+};
+$('pactConfirmCancel').onclick = () => { closePactConfirm(); };
+
+// 设置前排人数
+function setMinionFront(type, n) {
+  if (S.mode !== 'rest') return;
+  let max = S.minions[type].count;
+  n = Math.max(0, Math.min(max, n));
+  S.minions[type].front = n;
+  // ★ 5.0.20：前排数变了，签约分配要重算（"先填后排"→前排数变→签约位置变）
+  reassignSignedFlags(type);
+  applyAllPactDebuffs();
+  renderMinionPanel();
+}
+
+// 渲染小兵面板
+function renderMinionPanel() {
+  let panel = $('minionPanel');
+  if (!panel) return;
+  if (!S.lotusPactUnlocked) return;   // 由 #lotusPactPanel 整体控制显示
+  // COST 上限/已用只在莲契地板块第二行显示，小兵面板不重复
+  // ★ 兜底：小兵面板 DOM 尚未就绪时静默返回，避免读档崩溃
+  if (!$('mp-sc-count')) return;
+  // ★ 5.11 战斗设置：显示/隐藏小兵详细信息
+  let us = S.uiSettings || {};
+  let showAtk = us.showAtk !== false;
+  let showDef = us.showDef !== false;
+  let showMajorRes = us.showMajorRes !== false;
+  let showMinorRes = us.showMinorRes !== false;
+  let showInterval = us.showInterval !== false;
+  let showRange = us.showRange !== false;
+  let showDmg = us.showDmg !== false;
+  // 行 id 映射：ATK/DEF 用 mp-X-atk / mp-X-def，主要资源用 mp-X-dv / mp-X-degree / mp-X-acc / mp-X-revive
+  // 次要资源用 mp-X-lv / mp-X-exp，间隔/范围/伤害用 mp-X-int / mp-X-range / mp-X-dmg
+  let rowMap = {
+    sc: { atk: 'mp-sc-atk', def: 'mp-sc-def', major: ['mp-sc-dv','mp-sc-degree'], minor: ['mp-sc-lv','mp-sc-exp'], int: 'mp-sc-int', range: 'mp-sc-range', dmg: 'mp-sc-dmg' },
+    ys: { atk: 'mp-ys-atk', def: 'mp-ys-def', major: ['mp-ys-acc'], minor: [], int: 'mp-ys-int', range: 'mp-ys-range', dmg: 'mp-ys-dmg' },
+    bm: { atk: 'mp-bm-atk', def: 'mp-bm-def', major: ['mp-bm-revive'], minor: [], int: 'mp-bm-int', range: 'mp-bm-range', dmg: 'mp-bm-dmg' },
+  };
+  for (let k in rowMap) {
+    let rm = rowMap[k];
+    let hide = (id, show) => {
+      let el = $(id);
+      if (el) el.parentElement.style.display = show ? '' : 'none';
+    };
+    hide(rm.atk, showAtk);
+    hide(rm.def, showDef);
+    for (let id of rm.major) hide(id, showMajorRes);
+    for (let id of rm.minor) hide(id, showMinorRes);
+    hide(rm.int, showInterval);
+    hide(rm.range, showRange);
+    hide(rm.dmg, showDmg);
+  }
+  // ★ 同步莲契地板块第二行的 COST 数字（雇佣/解雇后立即更新）
+  if ($('lp-costMax')) $('lp-costMax').textContent = getCostMax();
+  if ($('lp-costUsed')) $('lp-costUsed').textContent = getCostUsed();
+  // ★ 解约锁定列表
+  if ($('lp-costLocked')) {
+    if (!S.costLocks || S.costLocks.length === 0) {
+      $('lp-costLocked').textContent = '无';
+    } else {
+      let parts = [];
+      for (let i = 0; i < S.costLocks.length; i++) {
+        let l = S.costLocks[i];
+        parts.push(`#${i+1} C${l.cost} ⏱️${Math.max(0, l.timer).toFixed(1)}s`);
+      }
+      $('lp-costLocked').textContent = parts.join(' | ');
+    }
+  }
+  if ($('lp-fullStatus')) {
+    let full = isLotusPactFull();
+    $('lp-fullStatus').textContent = full ? '已满编' : '未满编';
+    $('lp-fullStatus').style.color = full ? '#6ad58a' : '#d58a8a';
+  }
+  // 三类小兵
+  let types = ['shangcan', 'youshou', 'bumie'];
+  let prefixes = { shangcan: 'sc', youshou: 'ys', bumie: 'bm' };
+  for (let t of types) {
+    let p = prefixes[t];
+    let m = S.minions[t];
+    // 数量
+    let countEl = $('mp-' + p + '-count');
+    if (countEl) countEl.textContent = m.count;
+    // ★ 5.7 ATK 整体，HP 逐个
+    let g = minionGroupStats(t);
+    let u = minionUnitStats(t);
+    let aliveN = minionAliveCount(t);
+    let units = S.minionUnits[t] || [];
+    let aliveUnits = units.filter(u => !u.dead);
+    // ATK：单兵 × 存活 × (伤残等级削减) = 总
+    let atkEl = $('mp-' + p + '-atk');
+    if (atkEl) {
+      if (aliveN > 0) {
+        let atkMul = 1;
+        if (t === 'shangcan' && units.length > 0) {
+          atkMul = units[0].atkMul !== undefined ? units[0].atkMul : 1;
+        }
+        if (t === 'shangcan' && atkMul !== 1) {
+          atkEl.textContent = fmtNum(u.atk) + '×' + aliveN + '×(' + S.minions.shangcan.lv + '^-0.3)=' + fmtNum(g.atk);
+        } else {
+          atkEl.textContent = fmtNum(u.atk) + '×' + aliveN + '=' + fmtNum(g.atk);
+        }
+      } else {
+        atkEl.textContent = '—';
+      }
+    }
+    // DEF：单兵（伤残造物显示削弱公式，游守者/不灭者直接显示）
+    let defEl = $('mp-' + p + '-def');
+    if (defEl) {
+      let defMul = 1;
+      if (t === 'shangcan' && units.length > 0) {
+        defMul = units[0].defMul !== undefined ? units[0].defMul : 1;
+      }
+      if (t === 'shangcan' && defMul !== 1) {
+        defEl.textContent = fmtNum(u.def) + '×(' + S.minions.shangcan.lv + '^-0.25)=' + fmtNum(u.def * defMul);
+      } else {
+        defEl.textContent = fmtNum(u.def);
+      }
+    }
+    // ★ 伤残值 / 伤残程度 / 回血进度 / 复生值
+    if (t === 'shangcan') {
+      let front = null;
+      if (S.minions.shangcan.front > 0) {
+        // ★ 取"数组前 front 个位置里第一个存活的"，死亡的前排不跳过位置
+        for (let i = 0; i < Math.min(S.minions.shangcan.front, units.length); i++) {
+          if (!units[i].dead) { front = units[i]; break; }
+        }
+      }
+      if (!front && units.length > 0) front = units.find(u => !u.dead) || units[0];
+      let dvEl = $('mp-sc-dv');
+      if (dvEl) {
+        if (front) {
+          // ★ 5.9：伤残值注明「重残时 1 → 1%maxHP」
+          dvEl.textContent = `${fmtNum(front.dv)} / ${fmtNum(front.dvMax)} | 重残时 1 → 1%maxHP`;
+        } else {
+          dvEl.textContent = '0 / 0';
+        }
+      }
+      // ★ 伤残程度显示：按 S.uiSettings.degreeDisplay 切换「平均值 / 每一类」
+      let degEl = $('mp-sc-degree');
+      if (degEl) {
+        let degInfo = getShangcanDegreeByState();
+        if (S.uiSettings && S.uiSettings.degreeDisplay === 'each') {
+          // 每一类：当前 / 剩余未契 / 剩余已契，只显示 count > 0 的
+          let parts = [];
+          if (degInfo.front.count > 0) parts.push(`当前 ${fmtNum(degInfo.front.deg)}→+${degInfo.front.bonus.toFixed(1)}%`);
+          if (degInfo.backUnsigned.count > 0) parts.push(`剩余未契 ${fmtNum(degInfo.backUnsigned.deg)}→+${degInfo.backUnsigned.bonus.toFixed(1)}%`);
+          if (degInfo.backSigned.count > 0) parts.push(`剩余已契 ${fmtNum(degInfo.backSigned.deg)}→+${degInfo.backSigned.bonus.toFixed(1)}%`);
+          degEl.textContent = parts.length > 0 ? parts.join('｜') : '0→+0%';
+        } else {
+          // 平均值：加权平均
+          degEl.textContent = `${fmtNum(degInfo.weightedDeg)}→+${degInfo.weightedBonus.toFixed(1)}%`;
+        }
+      }
+    }
+    if (t === 'youshou') {
+      let accEl = $('mp-ys-acc');
+      if (accEl) {
+        // ★ 5.0.20：取当前承伤前排游守者，阈值按其 signedForPact 算，百分数用游守者自己的 maxHp
+        let curFront = null;
+        if (S.minions.youshou.front > 0) {
+          // ★ 取"数组前 front 个位置里第一个存活的"
+          for (let i = 0; i < Math.min(S.minions.youshou.front, units.length); i++) {
+            if (!units[i].dead) { curFront = units[i]; break; }
+          }
+        }
+        if (curFront) {
+          let mul = S.pactDebuff && S.pactDebuff.youshouThreshold !== undefined ? S.pactDebuff.youshouThreshold : 4;
+          let thresholdMul = curFront.signedForPact ? 6 * mul : 6;
+          let threshold = curFront.maxHp * thresholdMul;
+          let healVal = curFront.maxHp;
+          let thresholdPct = (threshold / curFront.maxHp * 100).toFixed(0);
+          let healPct = (healVal / curFront.maxHp * 100).toFixed(1);
+          accEl.textContent = `${fmtNum(curFront.accDmg)}/${fmtNum(threshold)}(${thresholdPct}%) | ${fmtNum(healVal)}(${healPct}%)`;
+        } else {
+          accEl.textContent = '—';
+        }
+      }
+    }
+    if (t === 'bumie') {
+      let rvEl = $('mp-bm-revive');
+      if (rvEl) {
+        // ★ 5.0.19：取当前承伤的前排单位
+        let curFront = null;
+        if (S.minions.bumie.front > 0) {
+          // ★ 取"数组前 front 个位置里第一个存活的"
+          for (let i = 0; i < Math.min(S.minions.bumie.front, units.length); i++) {
+            if (!units[i].dead) { curFront = units[i]; break; }
+          }
+        }
+        if (curFront) {
+          let isSigned = curFront.signedForPact === true;
+          let ratePct = isSigned ? (0.01 * 2 / 15 * 100) : 1;
+          rvEl.textContent = `${fmtNum(curFront.revive)} / ${fmtNum(curFront.reviveMax)} | 濒死时 1 → ${ratePct.toFixed(2)}%maxHP`;
+        } else {
+          rvEl.textContent = '—';
+        }
+      }
+    }
+    // ★ 攻击间隔 / 攻击范围 / 实际伤害 / 先手时长
+    let intEl = $('mp-' + p + '-int');
+    if (intEl) intEl.textContent = g.interval.toFixed(1) + 's';
+    let rangeEl = $('mp-' + p + '-range');
+    if (rangeEl) rangeEl.textContent = g.range.toFixed(1) + 'm';
+    let dmgEl = $('mp-' + p + '-dmg');
+    if (dmgEl) {
+      if (S.monster && aliveN > 0) {
+        let d = calcDamage(numFrom(g.atk), S.monster.def, g.firepower, true);
+        let td = timeDomainMultiplier();
+        if (td !== 1) d = numMul(d, numFrom(td));
+        // ★ 小兵不吃厄凛娜斯的伤残程度增伤；伤残造物只吃自己的加权平均伤残程度增伤
+        if (t === 'shangcan') {
+          let degInfo = getShangcanDegreeByState();
+          if (degInfo.weightedBonus > 0) d = numMul(d, numFrom(1 + degInfo.weightedBonus / 100));
+        }
+        if (d.e < 4) {
+          dmgEl.textContent = fmtNum(d.m * Math.pow(10, d.e));
+        } else {
+          dmgEl.textContent = fmt(d);
+        }
+      } else {
+        dmgEl.textContent = '—';
+      }
+    }
+    let firstEl = $('mp-' + p + '-first');
+    if (firstEl) {
+      if (S.monster) {
+        firstEl.textContent = (g.range / S.monster.speed).toFixed(1) + 's';
+      } else {
+        firstEl.textContent = '—';
+      }
+    }
+    // HP（前排）：和厄凛娜斯一致，伤残造物区分增幅前/后
+    let hpEl = $('mp-' + p + '-hp');
+    if (hpEl) {
+      // ★ 5.17：三类小兵 HP 行都只显示前排（front > 0 且第一个存活单位）；后排不参与承伤，HP 恒为 recoverable/满血
+      let hasFront = (S.minions[t].front > 0);
+      if (aliveN > 0 && hasFront && units.length > 0) {
+        // ★ 取"数组前 front 个位置里第一个存活的"
+        let front = null;
+        for (let i = 0; i < Math.min(S.minions[t].front, units.length); i++) {
+          if (!units[i].dead) { front = units[i]; break; }
+        }
+        if (!front) {
+          hpEl.textContent = '无前排存活';
+        } else {
+          // ★ 只统计前排存活单位的 maxHp 之和（后排不参与承伤，不计入"共计"）
+          let totalMax = 0;
+          let frontAliveCount = 0;
+          let ac2 = 0;
+          for (let u of units) {
+            if (u.dead) continue;
+            ac2++;
+            if (ac2 <= S.minions[t].front) {
+              totalMax += u.maxHp;
+              frontAliveCount++;
+            }
+          }
+          let lv = (t === 'shangcan') ? (S.minions.shangcan.lv || 0) : 0;
+          if (t === 'shangcan' && lv > 0 && front.recoverable !== undefined) {
+            hpEl.textContent = `((${fmtNum(front.hp)}/${fmtNum(front.recoverable)})/${fmtNum(front.maxHp)})×(前排❤️${frontAliveCount}/${S.minions[t].front})（共计 ${fmtNum(totalMax)}）`;
+          } else if (t === 'bumie') {
+           // ★ 5.0.19：不灭者 hp 可为负/可超 maxHp，显示 (hp/单阶段hp×阶段数)
+            let uStats = minionUnitStats('bumie');
+            hpEl.textContent = `(${fmtNum(front.hp)}/${fmtNum(uStats.hp)}×${uStats.stages})×(前排❤️${frontAliveCount}/${S.minions[t].front})（共计 ${fmtNum(totalMax)}）`;
+          } else {
+            hpEl.textContent = `(${fmtNum(front.hp)}/${fmtNum(front.maxHp)})×(前排❤️${frontAliveCount}/${S.minions[t].front})（共计 ${fmtNum(totalMax)}）`;
+          }
+        }
+      } else if (S.minions[t].front <= 0) {
+        hpEl.textContent = '无前排';
+      } else {
+        hpEl.textContent = '—';
+      }
+    }
+    // 伤残造物专属：等级/经验
+    if (t === 'shangcan') {
+      let lvEl = $('mp-sc-lv');
+      if (lvEl) lvEl.textContent = 'Lv.' + m.lv;
+      let need = shangcanMinionExpNeeded(m.lv + 1);
+      let expEl = $('mp-sc-exp');
+      if (expEl) expEl.textContent = fmtNum(m.exp) + ' / ' + need;
+    }
+    // 滑块上限 = count
+    let signedSlider = $('mp-' + p + '-signed');
+    let frontSlider = $('mp-' + p + '-front');
+    if (signedSlider) {
+      signedSlider.max = m.count;
+      if (m.signed > m.count) m.signed = m.count;
+      signedSlider.value = m.signed;
+      signedSlider.disabled = (S.mode !== 'rest');   // ★ 战斗模式禁用
+      let sv = $('mp-' + p + '-signed-val');
+      if (sv) sv.textContent = m.signed;
+      let sc2 = $('mp-' + p + '-count-2');
+      if (sc2) sc2.textContent = m.count;
+    }
+    if (frontSlider) {
+      frontSlider.max = m.count;
+      if (m.front > m.count) m.front = m.count;
+      frontSlider.value = m.front;
+      frontSlider.disabled = (S.mode !== 'rest');    // ★ 战斗模式禁用
+      let fv = $('mp-' + p + '-front-val');
+      if (fv) fv.textContent = m.front;
+      let fc3 = $('mp-' + p + '-count-3');
+      if (fc3) fc3.textContent = m.count;
+    }
+    // ★ 签约按钮组：按 delta 判断可用性（B 版严格）
+    let sbBtns = document.querySelectorAll('.signed-btn[data-type="' + t + '"]');
+    let curSigned = m.signed || 0;
+    for (let sb of sbBtns) {
+      let raw = sb.dataset.delta;
+      let canDo = false;
+      if (raw === 'all') {
+        canDo = curSigned > 0;
+      } else {
+        let delta = parseInt(raw, 10);
+        if (delta < 0) {
+          canDo = curSigned >= Math.abs(delta);   // 严格：当前签约 >= 减少量
+        } else {
+          canDo = (curSigned + delta) <= m.count;
+        }
+      }
+      sb.disabled = (S.mode !== 'rest') || !canDo;
+    }
+    // 雇佣按钮：COST 满时禁用
+    let hireBtn = $('mp-' + p + '-hire');
+    if (hireBtn) hireBtn.disabled = (S.mode !== 'rest') || (getCostUsedEffective() >= getCostMax());
+    let fireBtn = $('mp-' + p + '-fire');
+    if (fireBtn) fireBtn.disabled = (S.mode !== 'rest') || (m.count <= 0);
+  }
+  // ★ 5.7 渲染前排排序
+  renderMinionOrderRow();
+}
+
+// ★ 5.7 渲染前排小兵排序 UI
+function renderMinionOrderRow() {
+  let row = $('minionOrderRow');
+  if (!row) return;
+  let html = '';
+  for (let i = 0; i < S.minionOrder.length; i++) {
+    let t = S.minionOrder[i];
+    let name = minionName(t);
+    let canLeft = i > 0 && S.mode === 'rest';
+    let canRight = i < S.minionOrder.length - 1 && S.mode === 'rest';
+    html += `<div style="display:flex;align-items:center;gap:4px;background:#0a0610;border:1px solid #2a1540;border-radius:6px;padding:4px 8px;">
+      <span style="font-size:12px;color:#6ad58a;">${name}</span>
+      <button class="minion-order-btn" data-idx="${i}" data-dir="-1" style="width:auto;max-width:none;padding:2px 6px;margin:0;font-size:11px;" ${canLeft ? '' : 'disabled'}>←</button>
+      <button class="minion-order-btn" data-idx="${i}" data-dir="1" style="width:auto;max-width:none;padding:2px 6px;margin:0;font-size:11px;" ${canRight ? '' : 'disabled'}>→</button>
+    </div>`;
+    if (i < S.minionOrder.length - 1) {
+      html += `<span style="color:#6a5a7a;font-size:14px;">→</span>`;
+    }
+  }
+  row.innerHTML = html;
+  row.querySelectorAll('.minion-order-btn').forEach(btn => {
+    btn.onclick = () => {
+      let idx = parseInt(btn.dataset.idx, 10);
+      let dir = parseInt(btn.dataset.dir, 10);
+      swapMinionOrder(idx, dir);
+    };
+  });
+}
+// 交换排序
+function swapMinionOrder(idx, dir) {
+  if (S.mode !== 'rest') return;
+  let j = idx + dir;
+  if (j < 0 || j >= S.minionOrder.length) return;
+  let tmp = S.minionOrder[idx];
+  S.minionOrder[idx] = S.minionOrder[j];
+  S.minionOrder[j] = tmp;
+  renderMinionOrderRow();
+  renderMinionPanel();
+}
+
+// ★ 立刻复活所有死亡小兵（切休息 / 击杀怪物 / 厄凛娜斯复活时调用）
+function reviveAllDeadMinions() {
+  let revivedAny = false;
+  for (let t of ['shangcan', 'youshou', 'bumie']) {
+    for (let u of (S.minionUnits[t] || [])) {
+      if (!u.dead) continue;
+      u.dead = false;
+      u.deadTimer = 0;
+      // 回满 HP / 伤残值 / 复生值
+      let fresh = makeMinionUnit(t);
+      u.hp = fresh.hp;
+      u.maxHp = fresh.maxHp;
+      // ★ 5.0.20：保留 signedForPact，不被 makeMinionUnit 冲掉
+      u.signedForPact = fresh.signedForPact || u.signedForPact;
+      if (t === 'shangcan') {
+        u.recoverable = fresh.recoverable;
+        u.dv = fresh.dv;
+        u.dvMax = fresh.dvMax;
+      }
+      if (t === 'bumie') {
+        u.revive = fresh.revive;
+        u.reviveMax = fresh.reviveMax;
+      }
+      if (t === 'youshou') {
+        u.shield = 0;
+        u.accDmg = 0;
+      }
+      revivedAny = true;
+    }
+  }
+  if (revivedAny) {
+    // ★ 5.0.20：复活后重新应用契约负面效果（makeMinionUnit 覆盖了 maxHp/dvMax）
+    applyAllPactDebuffs();
+    log('倒下的莲契小兵已复活。', 'hl');
+    renderMinionPanel();
+  }
+}
+
+// 小兵名称
+function minionName(type) {
+  return type === 'shangcan' ? '伤残造物' : type === 'youshou' ? '游守者' : '不灭者';
+}
+// ★ 5.8 伤残造物小兵的伤残程度（按状态分 ① 承伤 ② 未承伤未契约 ③ 未承伤契约）
+// ★ 5.8 伤残造物小兵的伤残程度（按状态分 ① 承伤 ② 未承伤未契约 ③ 未承伤契约）
+// 5.17：后排每个单位各自算伤残程度，加权平均；HP 行只显示前排
+function getShangcanDegreeByState() {
+  let units = S.minionUnits.shangcan || [];
+  let aliveUnits = units.filter(u => !u.dead);
+  let totalCount = aliveUnits.length;
+  if (totalCount === 0) {
+    return { front: { count: 0, deg: 0, bonus: 0 }, backUnsigned: { count: 0, deg: 0, bonus: 0 }, backSigned: { count: 0, deg: 0, bonus: 0 }, weightedDeg: 0, weightedBonus: 0 };
+  }
+  // ① 正在承伤：数组前 front 个位置里第一个存活的（如果 front > 0）
+  let frontUnit = null;
+  if (S.minions.shangcan.front > 0 && units.length > 0) {
+    for (let i = 0; i < Math.min(S.minions.shangcan.front, units.length); i++) {
+      if (!units[i].dead) { frontUnit = units[i]; break; }
+    }
+  }
+  let frontCount = frontUnit ? 1 : 0;
+  let frontDeg = frontUnit ? Math.max(0, 10 * (Math.log10(frontUnit.maxHp) - Math.log10(Math.max(frontUnit.hp, 0.001)))) : 0;
+  // 后排单位（除承伤单位以外的存活单位）
+  let backUnits = frontUnit ? aliveUnits.filter(u => u !== frontUnit) : aliveUnits.slice();
+  let signedCount = S.minions.shangcan.signed || 0;
+  // 签约的优先在前排填满后，剩余的签约在后排；这里简化：
+  // 后排前 min(backUnits.length, signedCount - frontCount 如果有剩余) 个为已签约，其余未签约
+  let signedInFront = Math.min(frontCount, signedCount);
+  let signedRemain = Math.max(0, signedCount - signedInFront);
+  let backSignedCount = Math.min(backUnits.length, signedRemain);
+  let backUnsignedCount = backUnits.length - backSignedCount;
+  // 后排加权伤残程度（按每个单位的 hp/maxHp）
+  let backUnsignedDegSum = 0;
+  for (let i = 0; i < backUnsignedCount; i++) {
+    let u = backUnits[i];
+    if (!u) continue;
+    backUnsignedDegSum += Math.max(0, 10 * (Math.log10(u.maxHp) - Math.log10(Math.max(u.hp, 0.001))));
+  }
+  let backSignedDegSum = 0;
+  for (let i = 0; i < backSignedCount; i++) {
+    let u = backUnits[backUnsignedCount + i];
+    if (!u) continue;
+    backSignedDegSum += Math.max(0, 10 * (Math.log10(u.maxHp) - Math.log10(Math.max(u.hp, 0.001))));
+  }
+  let backUnsignedDeg = backUnsignedCount > 0 ? backUnsignedDegSum / backUnsignedCount : 0;
+  let backSignedDeg = backSignedCount > 0 ? backSignedDegSum / backSignedCount : 0;
+  // 加权平均：① 权重 frontCount，② 权重 backUnsignedCount，③ 权重 backSignedCount
+  let totalWeight = frontCount + backUnsignedCount + backSignedCount;
+  let weightedDeg = 0;
+  if (totalWeight > 0) {
+    weightedDeg = (frontDeg * frontCount + backUnsignedDeg * backUnsignedCount + backSignedDeg * backSignedCount) / totalWeight;
+  }
+  return {
+    front: { count: frontCount, deg: frontDeg, bonus: frontDeg * 10 },
+    backUnsigned: { count: backUnsignedCount, deg: backUnsignedDeg, bonus: backUnsignedDeg * 10 },
+    backSigned: { count: backSignedCount, deg: backSignedDeg, bonus: backSignedDeg * 10 },
+    weightedDeg: weightedDeg,
+    weightedBonus: weightedDeg * 10,
+  };
+}
+// 伤残造物小兵当前总伤残等级（签约的求和）
+function getShangcanSignedLvSum() {
+  // 所有伤残造物小兵共享同一伤残等级（S.minions.shangcan.lv），签约 N 个则 N × lv
+  return S.minions.shangcan.signed * S.minions.shangcan.lv;
+}
+
+// 购买莲契 11（更高的COST上限）
+function buyLianqi11() {
+  if (!S.lotusPactUnlocked) return;
+  let n = S.lianqiLv[11];
+  let cost = costLianqi11(n);
+  if (numCmp(S.money, cost) < 0) return;
+  S.money = numSub(S.money, cost);
+  S.lianqiLv[11]++;
+  log(`更高的COST上限 Lv.${S.lianqiLv[11]}：COST 上限 = ${getCostMax()}。`, 'hl');
+  // ★ 剧情4-2：购买莲契11 后触发
+  if (!S.storyUnlocked['4-2']) {
+    checkStoryTrigger('4-2');
+  }
+  renderDisabilityTab();
+  renderBattle();
+  renderGoal();   // ★ 第四阶段进度条同步
+}
+// 购买莲契 12（更高的战斗等级）
+function buyLianqi12() {
+  if (!S.lotusPactUnlocked) return;
+  if (S.lianqiLv[11] <= 0) return;   // 解锁条件
+  let n = S.lianqiLv[12];
+  let cost = costLianqi12(n);
+  if (numCmp(S.money, cost) < 0) return;
+  S.money = numSub(S.money, cost);
+  S.lianqiLv[12]++;
+  log(`更高的战斗等级 Lv.${S.lianqiLv[12]}：小兵等级 +${getMinionLevelBonus()}。`, 'hl');
+  renderDisabilityTab();
+  renderBattle();
+}
+
 // 购买莲契地（邪茎10）
 function buyLotusPact() {
   if (S.lotusPactUnlocked) return;
   if (numCmp(S.money, numFrom(2e12)) < 0) return;
   S.money = numSub(S.money, numFrom(2e12));
   S.lotusPactUnlocked = true;
-  markHintSeen(15);   // ★ 莲契地购买成功，标记已看
-  log('莲契地已解锁。属于厄凛娜斯的，莲契地。', 'hl');
+  applyLotusPactUnlock();
+  // ★ 剧情4-1：购买邪茎10 后触发
+  if (!S.storyUnlocked['4-1']) {
+    checkStoryTrigger('4-1');
+  }
   recalc();
   renderUpgradeTab();
   renderBattle();
@@ -4311,6 +6544,32 @@ $('ux7').onclick = () => buyXie(7);
 $('ux8').onclick = () => buyXie(8);
 $('ux9').onclick = () => buyXie(9);
 $('ux10').onclick = () => buyLotusPact();
+// 莲契
+$('lp11').onclick = () => buyLianqi11();
+$('lp12').onclick = () => buyLianqi12();
+// 5.3 小兵雇佣/解雇/滑块
+$('mp-sc-hire').onclick = () => hireMinion('shangcan');
+$('mp-sc-fire').onclick = () => fireMinion('shangcan');
+$('mp-ys-hire').onclick = () => hireMinion('youshou');
+$('mp-ys-fire').onclick = () => fireMinion('youshou');
+$('mp-bm-hire').onclick = () => hireMinion('bumie');
+$('mp-bm-fire').onclick = () => fireMinion('bumie');
+$('mp-sc-front').oninput = (e) => setMinionFront('shangcan', parseInt(e.target.value, 10));
+$('mp-ys-front').oninput = (e) => setMinionFront('youshou', parseInt(e.target.value, 10));
+$('mp-bm-front').oninput = (e) => setMinionFront('bumie', parseInt(e.target.value, 10));
+// ★ 签约按钮组（事件委托，renderMinionPanel 里动态生成，用 document 委托最稳）
+document.addEventListener('click', (e) => {
+  let btn = e.target.closest('.signed-btn');
+  if (!btn) return;
+  if (btn.disabled) return;
+  let type = btn.dataset.type;
+  let rawDelta = btn.dataset.delta;
+  if (rawDelta === 'all') {
+    setMinionSigned(type, 'all');
+  } else {
+    setMinionSigned(type, parseInt(rawDelta, 10));
+  }
+});
 
 // ============================================================
 // 第十六部分：怪物等级选择
@@ -4355,7 +6614,7 @@ $('lvInput').onchange = () => { clampLvInput(); };
 // ============================================================
 function serialize() {
   return {
-    v: 7,
+    v: 12,
 
     // ============================================================
     // 1. 战斗
@@ -4458,6 +6717,13 @@ function serialize() {
     lvXie: { ...S.lvXie },
     disabilityMax: S.disabilityMax,
     expFormulaChanged: S.expFormulaChanged,
+    // 5.17 额外新增机制
+    disabilityLvBase: S.disabilityLvBase,
+    disabilityLvBonus: S.disabilityLvBonus,
+    youshouPactAcc: S.youshouPactAcc,
+    bumieRevive: S.bumieRevive,
+    bumieReviveMax: S.bumieReviveMax,
+    pactDebuff: { ...S.pactDebuff },
 
     // ============================================================
     // 3. 织线
@@ -4477,6 +6743,36 @@ function serialize() {
     disabilityLv: S.disabilityLv,
     disabilityExp: S.disabilityExp,
     disabilityValue: S.disabilityValue,
+    // ===== 5.0 第四阶段 · 烬叶 =====
+    lotusPactUnlocked: S.lotusPactUnlocked,
+    costMaxBase: S.costMaxBase,
+    lianqiLv: { ...S.lianqiLv },
+    minions: {
+      shangcan: { ...S.minions.shangcan },
+      youshou:   { ...S.minions.youshou },
+      bumie:    { ...S.minions.bumie },
+    },
+    lotusPactFullDone: S.lotusPactFullDone,
+    shown1e7Tip: S.shown1e7Tip,
+    minionCombat: {
+      shangcan: { ...S.minionCombat.shangcan },
+      youshou:   { ...S.minionCombat.youshou },
+      bumie:    { ...S.minionCombat.bumie },
+    },
+    battleDamageMinion: {
+      shangcan: { m: S.battleDamageMinion.shangcan.m, e: S.battleDamageMinion.shangcan.e },
+      youshou:   { m: S.battleDamageMinion.youshou.m, e: S.battleDamageMinion.youshou.e },
+      bumie:    { m: S.battleDamageMinion.bumie.m, e: S.battleDamageMinion.bumie.e },
+    },
+    minionDeadThisBattle: S.minionDeadThisBattle,
+    uiSettings: { ...S.uiSettings },
+    minionOrder: [...S.minionOrder],
+    costLocks: (S.costLocks || []).map(l => ({ cost: l.cost, timer: l.timer })),
+    minionUnits: {
+      shangcan: S.minionUnits.shangcan.map(u => ({ ...u })),
+      youshou:   S.minionUnits.youshou.map(u => ({ ...u })),
+      bumie:    S.minionUnits.bumie.map(u => ({ ...u })),
+    },
 
     // ============================================================
     // 5. 成就
@@ -4489,10 +6785,15 @@ function serialize() {
     stage: S.stage,
     done: S.done,
     cleared: S.cleared,
-    lotusPactUnlocked: S.lotusPactUnlocked,
+    cleared4: S.cleared4, // 第四阶段曾弹过终局窗口？
     hintState: { ...S.hintState },
     tutorial8Unlocked: S.tutorial8Unlocked,
     tutorial10Unlocked: S.tutorial10Unlocked,
+    starterTutorialStep1Seen: S.starterTutorialStep1Seen,
+    starterTutorialStep2Done: S.starterTutorialStep2Done,
+    starterTutorialStep3Done: S.starterTutorialStep3Done,
+    starterTutorialProgress: S.starterTutorialProgress,
+    skipAllStarterTutorials: S.skipAllStarterTutorials,
     storyUnlocked: { ...S.storyUnlocked },
     autoSaveInterval: S.autoSaveInterval,
   };
@@ -4500,12 +6801,28 @@ function serialize() {
 
 function deserialize(data) {
   if (!data) throw new Error('存档为空');
+  // ★ 旧档错误变量名 yushou → youshou 迁移（只对 5.15 改名前存档生效）
+  if (data.minions && data.minions.yushou && !data.minions.youshou) {
+    data.minions.youshou = data.minions.yushou;
+  }
+  if (data.minionCombat && data.minionCombat.yushou && !data.minionCombat.youshou) {
+    data.minionCombat.youshou = data.minionCombat.yushou;
+  }
+  if (data.battleDamageMinion && data.battleDamageMinion.yushou && !data.battleDamageMinion.youshou) {
+    data.battleDamageMinion.youshou = data.battleDamageMinion.yushou;
+  }
+  if (data.minionUnits && data.minionUnits.yushou && !data.minionUnits.youshou) {
+    data.minionUnits.youshou = data.minionUnits.yushou;
+  }
+  if (Array.isArray(data.minionOrder)) {
+    data.minionOrder = data.minionOrder.map(t => t === 'yushou' ? 'youshou' : t);
+  }
 
   // ============================================================
   // 0. 校验
   // ============================================================
   // 存档版本
-  if (data.v !== 1 && data.v !== 2 && data.v !== 3 && data.v !== 4 && data.v !== 5 && data.v !== 6 && data.v !== 7) {
+  if (data.v !== 1 && data.v !== 2 && data.v !== 3 && data.v !== 4 && data.v !== 5 && data.v !== 6 && data.v !== 7 && data.v !== 8 && data.v !== 12) {  //  9、10、11根本就没有发布出去，导进来肯定是不稳定的，直接舍弃
     throw new Error('存档版本不匹配');
   }
   // ★ 根据成就重算凄残币倍率（不信任存档里的 moneyMultiplier）
@@ -4609,6 +6926,14 @@ function deserialize(data) {
   // ============================================================
   // 萌生
   S.lv = { 1:0, 2:0, 3:0, 4:0, 5:0, 6:0, 7:0, ...(data.lv || {}) };
+  // ★ 5.0.24：旧档按旧公式逐级减，读档后用新闭式重算
+  if (S.lv[4] !== undefined) {
+    let n4 = S.lv[4];
+    if (n4 > 0) {
+      let Sn4 = -Math.max(0.8 * (1 - Math.pow(n4 + 1, -0.547)), 0);
+      S.interval = Math.max(0.2, 1.0 + Sn4);
+    }
+  }
   S.money = data.money ? { m: data.money.m, e: data.money.e } : makeNum(0,0);
   S.maxMoneyHeld = data.maxMoneyHeld ? { m: data.maxMoneyHeld.m, e: data.maxMoneyHeld.e } : makeNum(0, 0);
   // 残根
@@ -4617,6 +6942,13 @@ function deserialize(data) {
   S.lvXie = { 1:0, 2:0, 3:0, 4:0, 5:0, 6:0, 7:0, 8:0, 9:0, ...(data.lvXie || {}) };
   S.disabilityMax = data.disabilityMax !== undefined ? data.disabilityMax : 100;
   S.expFormulaChanged = data.expFormulaChanged || false;
+  // ★ 5.9 旧档迁移：没有 LvBase 时用 disabilityLv 当基础等级
+  S.disabilityLvBase = data.disabilityLvBase !== undefined ? data.disabilityLvBase : (data.disabilityLv || 0);
+  S.disabilityLvBonus = data.disabilityLvBonus !== undefined ? data.disabilityLvBonus : 0;
+  S.youshouPactAcc = data.youshouPactAcc !== undefined ? data.youshouPactAcc : null;
+  S.bumieRevive = data.bumieRevive || 0;
+  S.bumieReviveMax = data.bumieReviveMax || 0;
+  S.pactDebuff = { shangcanPositive: 1.0, youshouThreshold: 4, ...(data.pactDebuff || {}) };
 
   // ============================================================
   // 3. 织线
@@ -4638,6 +6970,52 @@ function deserialize(data) {
   S.disabilityLv = data.disabilityLv || 0;
   S.disabilityExp = data.disabilityExp || 0;
   S.disabilityValue = data.disabilityValue || 0;
+  // ===== 5.0 第四阶段 · 烬叶 =====
+  S.lotusPactUnlocked = data.lotusPactUnlocked || false;
+  S.costMaxBase = data.costMaxBase !== undefined ? data.costMaxBase : 5;
+  S.lianqiLv = { 11:0, 12:0, 21:0, 22:0, 23:0, ...(data.lianqiLv || {}) };
+  S.minions = {
+    shangcan: { count:0, signed:0, front:0, lv:0, exp:0, ...((data.minions && data.minions.shangcan) || {}) },
+    youshou:   { count:0, signed:0, front:0, ...((data.minions && data.minions.youshou) || {}) },
+    bumie:    { count:0, signed:0, front:0, ...((data.minions && data.minions.bumie) || {}) },
+  };
+  S.lotusPactFullDone = data.lotusPactFullDone || false;
+  S.shown1e7Tip = data.shown1e7Tip || false;
+  S.minionCombat = {
+    shangcan: { atkTimer:0, active:false, hp:0, maxHp:0, accDmg:0, deadThisBattle:0, frontRemain:0, ...((data.minionCombat && data.minionCombat.shangcan) || {}) },
+    youshou:   { atkTimer:0, active:false, hp:0, maxHp:0, accDmg:0, shield:0, deadThisBattle:0, frontRemain:0, ...((data.minionCombat && data.minionCombat.youshou) || {}) },
+    bumie:    { atkTimer:0, active:false, hp:0, maxHp:0, stagesLeft:0, revive:0, deadThisBattle:0, frontRemain:0, ...((data.minionCombat && data.minionCombat.bumie) || {}) },
+  };
+  S.battleDamageMinion = {
+    shangcan: (data.battleDamageMinion && data.battleDamageMinion.shangcan) ? { m: data.battleDamageMinion.shangcan.m, e: data.battleDamageMinion.shangcan.e } : makeNum(0,0),
+    youshou:   (data.battleDamageMinion && data.battleDamageMinion.youshou) ? { m: data.battleDamageMinion.youshou.m, e: data.battleDamageMinion.youshou.e } : makeNum(0,0),
+    bumie:    (data.battleDamageMinion && data.battleDamageMinion.bumie) ? { m: data.battleDamageMinion.bumie.m, e: data.battleDamageMinion.bumie.e } : makeNum(0,0),
+  };
+  S.minionDeadThisBattle = data.minionDeadThisBattle || false;
+  S.uiSettings = {
+    showAtk: true, showDef: true, showMajorRes: true, showMinorRes: true,
+    showInterval: true, showRange: true, showDmg: true,
+    degreeDisplay: 'average',
+    pactProtect: 'any',
+    showDps: true,
+    ...(data.uiSettings || {}),
+  };
+  S.minionOrder = data.minionOrder && data.minionOrder.length === 3 ? [...data.minionOrder] : ['shangcan', 'youshou', 'bumie'];
+  S.costLocks = (data.costLocks || []).map(l => ({ cost: l.cost || 1, timer: l.timer || 0 }));
+  // ★ 5.7 小兵数组：旧档没有 minionUnits，按 count 重建
+  if (data.minionUnits) {
+    S.minionUnits = {
+      shangcan: (data.minionUnits.shangcan || []).map(u => ({ ...makeMinionUnit('shangcan'), ...u })),
+      youshou:   (data.minionUnits.youshou || []).map(u => ({ ...makeMinionUnit('youshou'), ...u })),
+      bumie:    (data.minionUnits.bumie || []).map(u => ({ ...makeMinionUnit('bumie'), ...u })),
+    };
+  } else {
+    rebuildMinionUnits();
+  }
+  // ★ 兼容补丁：旧存档买过莲契地，stage 推进到 4（显示逻辑在 hintState 赋值后补跑）
+  if (S.lotusPactUnlocked && S.stage < 4) {
+    S.stage = 4;
+  }
 
   // ============================================================
   // 5. 成就
@@ -4647,19 +7025,26 @@ function deserialize(data) {
     21:false, 22:false, 23:false, 24:false, 
     31:false, 32:false, 33:false, 34:false, 
     41:false, 42:false, 43:false, 44:false, 
+    51:false,
     ...(data.ach || {}) 
   };
 
   // ============================================================
-  // 6. 其它（进度、阶段、剧情、自动存档）
+  // 6. 进度、阶段、剧情、自动存档（一）
   // ============================================================
   S.stage = data.stage || 1;
   S.done = data.done || false;
   S.cleared = data.cleared !== undefined ? data.cleared : S.done;
-  S.lotusPactUnlocked = data.lotusPactUnlocked || false;
+  S.cleared4 = data.cleared4 !== undefined ? data.cleared4 : false; // 第四阶段终局弹窗弹过？
   S.hintState = data.hintState ? { ...data.hintState } : {};
   S.tutorial8Unlocked = data.tutorial8Unlocked || false;
   S.tutorial10Unlocked = data.tutorial10Unlocked || false;
+  // ★ 新手引导：旧档没有这些字段，默认视为已看过（不弹）
+  S.starterTutorialStep1Seen = data.starterTutorialStep1Seen !== undefined ? data.starterTutorialStep1Seen : true;
+  S.starterTutorialStep2Done = data.starterTutorialStep2Done !== undefined ? data.starterTutorialStep2Done : true;
+  S.starterTutorialStep3Done = data.starterTutorialStep3Done !== undefined ? data.starterTutorialStep3Done : true;
+  S.starterTutorialProgress = data.starterTutorialProgress !== undefined ? data.starterTutorialProgress : 10;
+  S.skipAllStarterTutorials = data.skipAllStarterTutorials || false;
   if (S.disabilityLv >= 100) S.tutorial8Unlocked = true;
   if (S.lvXie[6] >= 1) S.tutorial10Unlocked = true;
   S.storyUnlocked = data.storyUnlocked || {};
@@ -4669,6 +7054,10 @@ function deserialize(data) {
   S.autoSaveInterval = data.autoSaveInterval !== undefined ? data.autoSaveInterval : 30;
   S.autoSaveTimer = 0;
   S.lastAutoSave = S.t;   // ★ 读档后重置「距上次自动存档」为 0
+
+  // ============================================================
+  // 7. 闪烁提示、自动存档（二）
+  // ============================================================
   // ★ 读档后刷新提示（旧档没有 hintState，默认 -1，需按当前进度补解锁）
   if (!S.hintState) S.hintState = {};
   // 条目 1：战斗按钮，新档才解锁；旧档已有进度视为已看
@@ -4692,13 +7081,23 @@ function deserialize(data) {
   if (S.ach[41] && S.hintState[13] === undefined) S.hintState[13] = 1;
   if (S.ach[42] && S.hintState[14] === undefined) S.hintState[14] = 1;
   if (S.lotusPactUnlocked && S.hintState[15] === undefined) S.hintState[15] = 1;
+  // ★ 条目 16：第四阶段引导，已解锁莲契地则视为已看（旧档）
+  if (S.lotusPactUnlocked && S.hintState[16] === undefined) S.hintState[16] = 1;
+  // ★ 兼容补丁：旧存档买过莲契地，补跑解锁显示逻辑（不扣钱）
+  //    hintState 已赋值，applyLotusPactUnlock 里的 unlockHint(16) 不会被冲掉
+  //    但 DOM 渲染（renderDisabilityTab / renderMinionPanel）需要面板已存在，
+  //    所以这里只设 stage 和 hint，渲染留到函数末尾
+  if (S.lotusPactUnlocked) {
+    if (S.stage < 4) S.stage = 4;
+    unlockHint(16);
+  }
   refreshHints();
   if ($('autosave-interval')) {
     $('autosave-interval').value = String(S.autoSaveInterval);
   }
 
   // ============================================================
-  // 7. DOM 渲染（保持原样）
+  // 8. DOM 渲染（保持原样）
   // ============================================================
   if (S.lotusUnlocked && $('skill-lotus')) $('skill-lotus').style.display = 'block';
   if (S.weavingUnlocked && $('tabbtn-weaving')) $('tabbtn-weaving').classList.remove('hidden');
@@ -4738,6 +7137,29 @@ function deserialize(data) {
   renderBattle();
   renderOptionsTab();
   if (S.disabilityUnlocked) renderDisabilityTab();
+  renderMinionPanel();
+  initBattleSettings();   // ★ 5.11 绑定战斗设置开关
+  // ★ 5.7 读档后小兵战斗状态按当前数量重置（避免旧档 hp/frontRemain 不一致）
+  //    但如果 minionUnits 已经有数据（5.7a 存档），不重建，保留 hp/dv/revive
+  for (let t of ['shangcan', 'youshou', 'bumie']) {
+    if (!S.minionUnits[t]) S.minionUnits[t] = [];
+    if (S.minionUnits[t].length !== S.minions[t].count) {
+      let arr = [];
+      for (let i = 0; i < S.minions[t].count; i++) {
+        arr.push(S.minionUnits[t][i] || makeMinionUnit(t));
+      }
+      S.minionUnits[t] = arr;
+    }
+  }
+  resetMinionCombat(false);   // ★ 不重建，保留读档的 hp/dv/revive
+  // ★ 兼容补丁：旧存档买过莲契地，DOM 就绪后补跑解锁显示逻辑（不扣钱）
+  if (S.lotusPactUnlocked) {
+    applyLotusPactUnlock();
+  }
+  // ★ 5.9 兜底：旧档买过莲契地但成就51未完成时自动补完成
+  if (S.lotusPactUnlocked && !S.ach[51]) {
+    completeAchievement(51);
+  }
 }
 
 function getSaveCount() {
@@ -4765,7 +7187,7 @@ function exportSave(continueMode) {
   a.href = url;
   const count = bumpSaveCount();
   if (continueMode) {
-    a.download = `厄凛娜斯的成神之路_${timestamp()}_请在第四阶段更新时再导入_第${count}次存档.deltxt`;
+    a.download = `厄凛娜斯的成神之路_${timestamp()}_请在第五阶段更新时再导入_第${count}次存档.deltxt`;
   } else {
     a.download = `厄凛娜斯的成神之路_${timestamp()}_第${count}次存档.deltxt`;
   }
@@ -5179,6 +7601,38 @@ function executeDelexe(cmd) {
     return;
   }
 
+  // ★ delexe wipedmgratio <角色/all>
+  if (cmd.startsWith('delexe wipedmgratio')) {
+    let arg = cmd.slice('delexe wipedmgratio'.length).trim();
+    if (arg === '' || arg === 'all') {
+      S.battleDamagePlayer = makeNum(0, 0);
+      S.battleDamageLotus = makeNum(0, 0);
+      S.battleDamageMinion.shangcan = makeNum(0, 0);
+      S.battleDamageMinion.youshou = makeNum(0, 0);
+      S.battleDamageMinion.bumie = makeNum(0, 0);
+      alert('抹除者帮你清空了所有角色的输出记录。');
+      renderBattle();
+      return;
+    }
+    if (arg === 'ellinuss') {
+      S.battleDamagePlayer = makeNum(0, 0);
+    } else if (arg === 'lotus') {
+      S.battleDamageLotus = makeNum(0, 0);
+    } else if (arg === 'sc') {
+      S.battleDamageMinion.shangcan = makeNum(0, 0);
+    } else if (arg === 'ys') {
+      S.battleDamageMinion.youshou = makeNum(0, 0);
+    } else if (arg === 'bm') {
+      S.battleDamageMinion.bumie = makeNum(0, 0);
+    } else {
+      alert('抹除者不认识它。这是啥？');
+      return;
+    }
+    alert(`抹除者帮你清空了 ${arg} 的输出记录。`);
+    renderBattle();
+    return;
+  }
+
   // ★ delexe help
   if (cmd === 'delexe help') {
     alert(
@@ -5189,6 +7643,8 @@ function executeDelexe(cmd) {
       'delexe statsview <变量名> —— 展示单个变量\n' +
       'delexe wipesave all —— 删除存档\n' +
       'delexe wipesave shangcan <等级> —— 重置伤残等级至指定值（只能降不能升）\n' +
+      'delexe wipedmgratio <角色：ellinuss/lotus/sc/ys/bm> —— 清除对应角色的输出记录\n' +
+      'delexe wipedmgratio 或 delexe wipedmgratio all —— 清除所有角色的输出记录\n' +
       'delexe help —— 查看本帮助'
     );
     return;
@@ -5276,6 +7732,7 @@ const TUTORIAL_DATA = [
 防御力×伤残等级^-0.25
 伤残生命增幅+10%×伤残等级。该增幅提供的生命值不可恢复，且复活后也处于已损失状态。
 伤残程度=10×(lg(生命上限)-lg(当前生命值))
+休息时伤残值恢复速度为生命值恢复速度的十分之一。
 
 伤残程度按1伤残程度→10%伤害加成为厄凛娜斯提供伤害加成，该加成独立存在。`,
     unlock: () => S.disabilityUnlocked
@@ -5334,9 +7791,383 @@ const TUTORIAL_DATA = [
 
 let tutorialWasMode = 'rest';
 let tutorialPaused = false;
+let starterStep1Paused = false;   // 第一步弹窗暂停
+let starterTutorialPaused = false; // 新手教程（复用教程弹窗）暂停
+let starterStep3TipVisible = false;    // 第三步提示是否正在显示
+let starterStepLocked = false;         // 第3步完成~第4步触发前，锁定 TAB 和休息按钮
+let starterStepPaused = false;         // 第4–9步引导暂停
+let starterStepClickHandler = null;    // 第4–9步捕获阶段点击拦截 handler
+let starterStepCurrent = 0;            // 当前正在显示的步（4–9，0=无）
 let currentTutorialId = 0;
 
-// 打开教程
+// 新手引导（starter tutorial）
+// 接下来几个函数均负责它
+function showStarterStep1() {
+  if (S.starterTutorialStep1Seen || S.skipAllStarterTutorials) return;
+  starterStep1Paused = true;
+  if (S.mode !== 'rest') setMode('rest');
+  $('starterStep1Overlay').style.display = 'flex';
+}
+
+function closeStarterStep1(restoreMode) {
+  starterStep1Paused = false;
+  $('starterStep1Overlay').style.display = 'none';
+  if (restoreMode && S.mode !== 'rest') {
+    // 保持当前模式（不强制切回），因为第一步取消后游戏应继续
+  }
+}
+
+// 打开新手教程（复用教程弹窗，固定打开“战斗”教程，与普通教程隔离暂停状态）
+function openStarterTutorial() {
+  // 确保在战斗 TAB
+  if (currentTab !== 'battle') switchTab('battle');
+  $('btn-tutorial').classList.remove('blink');
+  try { localStorage.setItem('ellinuss_tutorial_seen', '1'); } catch (e) {}
+  starterTutorialPaused = true;
+  if (S.mode !== 'rest') setMode('rest');
+  $('tutorialOverlay').style.display = 'flex';
+  currentTutorialId = 1;   // 固定“战斗”教程
+  renderTutorialList();
+  showTutorial(1);
+  // 关闭按钮临时改为 closeStarterTutorial
+  $('tutorialClose').onclick = closeStarterTutorial;
+}
+
+function closeStarterTutorial() {
+  $('tutorialOverlay').style.display = 'none';
+  starterTutorialPaused = false;
+  $('tutorialClose').onclick = closeTutorial;   // 恢复
+  // ★ 第2步：教程关闭后进入引导（由 starterTutorialProgress 判断）
+  if (S.starterTutorialProgress === 2 && !S.skipAllStarterTutorials) {
+    showStarterStep(2);
+  }
+}
+
+// 第二步引导的捕获阶段点击拦截：只放行战斗按钮和对话框
+function starterStep2ClickInterceptor(e) {
+  if (!starterStep2Active) return;
+  if (e.target.closest('#modeFight') || e.target.closest('#starterStep2Dialog')) return;
+  e.preventDefault();
+  e.stopPropagation();
+}
+
+// ======新手引导 · 第4–9步（统一遮罩 + 对话框）======
+const STARTER_STEP_CONFIG = {
+  2: {
+    targetId: 'modeFight',
+    text: '点击“战斗”按钮开始我的成长计划~',
+    buttons: ['skipAll'],
+    dim: 0.85,
+    place: 'below',
+    special: 'modeFight',   // ★ 第2步特殊：点洞目标后要 setMode('fight')
+  },
+  4: {
+    targetId: 'modeRest',
+    text: '啊呀！我要撑不住了！点击“休息”切换到休息模式，我会缓慢恢复生命值。但是……怪物也很聪明，他们也会休息。总之你认为我快撑不住的时候就赶紧让我休息就对了。',
+    buttons: ['skipAll'],
+    dim: 0.85,
+    place: 'below',   // 提示框在洞下方
+  },
+  5: {
+    targetId: 'tabbtn-upgrade',
+    text: '点击这里切换至升级界面',
+    buttons: [],
+    dim: 0.85,
+    place: 'below',
+    autoCompleteOnTab: 'upgrade',   // 切到该 TAB 即完成
+  },
+  6: {
+    targetId: null,   // 全屏，无洞
+    text: '这里是你已经解锁的全部升级，已经按照阶段分好类了',
+    buttons: ['next', 'skipAll'],
+    dim: 0.10,
+    place: 'bottomCenter',   // 屏幕正下方
+  },
+  7: {
+    targetId: 'up4',   // 动态：showStarterStep 里按 S.disabilityUnlocked 选 up4b
+    text: '我帮你算好了，这个升级最好，点它购买！',
+    buttons: ['skipAll'],
+    dim: 0.85,
+    place: 'right',   // 洞正右方，放不下放下方
+    autoCompleteOnBuy4: true,
+  },
+  8: {
+    targetId: 'tabbtn-achievement',
+    text: '开局似乎就完成了一个成就！点此查看你完成了什么',
+    buttons: ['skipAll'],
+    dim: 0.85,
+    place: 'below',
+    autoCompleteOnTab: 'achievement',
+  },
+  9: {
+    targetId: 'ach-11',
+    text: '原来还有开局成就~放心，这些凄残币用于刚才的升级了。我不骗你，这是开局最优解，你一定会谢谢我的',
+    buttons: ['ok', 'skipAll'],
+    dim: 0.10,
+    place: 'below',
+  },
+  // ★ 加第10步时在这里加 10: { targetId: '...', text: '...', buttons: [...], dim: ..., place: '...' },
+};
+
+function confirmSkipAllStarter() {
+  if (confirm('确定以后不再提示新手引导？顶部教程按钮仍然可以查看教程。')) {
+    S.skipAllStarterTutorials = true;
+    S.starterTutorialProgress = 10;
+    closeStarterStep();
+  }
+}
+
+function showStarterStep(step) {
+  let cfg = STARTER_STEP_CONFIG[step];
+  // ★ 第7步：新档单栏用 up4，已解锁伤残秘境用 up4b
+  if (step === 7) {
+    cfg = Object.assign({}, cfg, { targetId: S.disabilityUnlocked ? 'up4b' : 'up4' });
+  }
+  if (!cfg) return;
+  starterStepCurrent = step;
+  starterStepPaused = true;
+  if (S.mode !== 'rest') setMode('rest');
+  $('starterStepOverlay').style.display = 'block';
+  document.body.style.overflow = 'hidden';
+  // 提示框内容
+  $('starterStepDialogText').textContent = cfg.text;
+  // 按钮
+  let btnBox = $('starterStepDialogButtons');
+  btnBox.innerHTML = '';
+  for (let b of cfg.buttons) {
+    let btn = document.createElement('button');
+    btn.style.cssText = 'flex:1;text-align:center;font-size:12px;padding:6px 4px;';
+    if (b === 'next') {
+      btn.textContent = '下一步';
+      btn.style.cssText += 'background:#0d3d0d;border-color:#199B19;color:#6ad58a;';
+      btn.onclick = () => { starterStepComplete(step); };
+    } else if (b === 'ok') {
+      btn.textContent = '我知道了';
+      btn.style.cssText += 'background:#2a1040;border-color:#6a3a9a;color:#d8c8e8;';
+      btn.onclick = () => { starterStepComplete(step); };
+    } else if (b === 'skipAll') {
+      btn.textContent = '跳过全部教程';
+      btn.style.cssText += 'background:#4a0d0d;border-color:#8a2a2a;color:#ff8888;';
+      btn.onclick = () => {
+        if (confirm('确定以后不再提示新手引导？顶部教程按钮仍然可以查看教程。')) {
+          S.skipAllStarterTutorials = true;
+          S.starterTutorialProgress = 10;
+          closeStarterStep();
+        }
+      };
+    }
+    btnBox.appendChild(btn);
+  }
+  $('starterStepDialog').style.display = cfg.text ? 'block' : 'none';
+  $('starterStepDialogButtons').style.display = cfg.buttons.length > 0 ? 'flex' : 'none';
+  // 遮罩透明度
+  for (let id of ['starterStepMaskTop', 'starterStepMaskBottom', 'starterStepMaskLeft', 'starterStepMaskRight']) {
+    $(id).style.background = `rgba(5,2,10,${cfg.dim})`;
+  }
+  // 定位
+  layoutStarterStep();
+  // ★ 第5/8步：对应 TAB 按钮闪烁（只闪，不加徽章）
+  if (step === 5) {
+    let btn = $('tabbtn-upgrade');
+    if (btn) btn.classList.add('starter-step-blink');
+  }
+  if (step === 8) {
+    let btn = $('tabbtn-achievement');
+    if (btn) btn.classList.add('starter-step-blink');
+  }
+  // 捕获拦截
+  starterStepClickHandler = starterStepClickInterceptor;
+  document.addEventListener('click', starterStepClickHandler, true);
+  window.addEventListener('resize', layoutStarterStep);
+}
+
+function closeStarterStep() {
+  starterStepCurrent = 0;
+  starterStepPaused = false;
+  $('starterStepOverlay').style.display = 'none';
+  document.body.style.overflow = '';
+  if (starterStepClickHandler) {
+    document.removeEventListener('click', starterStepClickHandler, true);
+    starterStepClickHandler = null;
+  }
+  window.removeEventListener('resize', layoutStarterStep);
+  // ★ 移除 TAB 闪烁
+  let btn5 = $('tabbtn-upgrade');
+  if (btn5) btn5.classList.remove('starter-step-blink');
+  let btn8 = $('tabbtn-achievement');
+  if (btn8) btn8.classList.remove('starter-step-blink');
+}
+
+// 捕获阶段点击拦截：白名单放行，其他拦截
+function starterStepClickInterceptor(e) {
+  if (!starterStepCurrent) return;
+  let cfg = STARTER_STEP_CONFIG[starterStepCurrent];
+  if (!cfg) return;
+  let target = cfg.targetId ? $(cfg.targetId) : null;
+  // 对话框内的点击放行（跳过/下一步/我知道了）
+  if (e.target.closest('#starterStepDialog')) return;
+  // 洞目标放行
+  if (target && (e.target === target || target.contains(e.target))) {
+    // ★ 第2步特殊：点战斗按钮时，先关引导再 setMode('fight')，避免剧情弹窗和引导遮罩叠在一起
+    if (cfg.special === 'modeFight') {
+      e.preventDefault();
+      e.stopPropagation();
+      markHintSeen(1);
+      starterStepComplete(2);
+      setMode('fight');
+    }
+    return;
+  }
+  e.preventDefault();
+  e.stopPropagation();
+}
+
+// 当前步完成，触发下一步
+// ★ 接口：加第10步时，在下面加 else if (step === 9) { showStarterStep(10); }
+function starterStepComplete(step) {
+  closeStarterStep();
+  S.starterTutorialProgress = step + 1;
+  // 触发下一步
+  if (step === 2) { /* 第3步由剧情触发（playStory 里的 showStarterStep3Tip），这里不触发 */ }
+  else if (step === 4) { starterStepLocked = false; showStarterStep(5); }
+  else if (step === 5) { showStarterStep(6); }
+  else if (step === 6) { showStarterStep(7); }
+  else if (step === 7) { showStarterStep(8); }
+  else if (step === 8) { showStarterStep(9); }
+  // ★ 第9步完成后，当前没有第10步；以后加第10步时在这里加 else if (step === 9) { showStarterStep(10); }
+}
+
+// 定位：和 layoutStarterStep2 同思路，洞目标由当前步决定
+function layoutStarterStep() {
+  let cfg = STARTER_STEP_CONFIG[starterStepCurrent];
+  if (starterStepCurrent === 7) {
+    cfg = Object.assign({}, cfg, { targetId: S.disabilityUnlocked ? 'up4b' : 'up4' });
+  }
+  if (!cfg) return;
+  let bodyEl = document.body;
+  let bodyRect = bodyEl.getBoundingClientRect();
+  let target = cfg.targetId ? $(cfg.targetId) : null;
+  let pad = 8;
+  let holeLeft = 0, holeTop = 0, holeRight = 0, holeBottom = 0;
+  let vw = window.innerWidth;
+  let vh = window.innerHeight;
+  if (target) {
+    let r = target.getBoundingClientRect();
+    holeLeft = Math.max(0, r.left - bodyRect.left - pad);
+    holeTop = Math.max(0, r.top - bodyRect.top - pad);
+    holeRight = Math.min(vw, r.right - bodyRect.left + pad);
+    holeBottom = Math.min(vh, r.bottom - bodyRect.top + pad);
+  } else {
+    // 全屏无洞：四个遮罩拼满
+    holeLeft = 0; holeTop = 0; holeRight = 0; holeBottom = 0;
+  }
+  let holeW = Math.max(0, holeRight - holeLeft);
+  let holeH = Math.max(0, holeBottom - holeTop);
+  // 全屏无洞：Top/Bottom 各占一半，Left/Right 宽度 0
+  if (!target) {
+    $('starterStepMaskTop').style.cssText = `left:${-bodyRect.left}px;top:0;width:${vw}px;height:${vh}px;position:absolute;pointer-events:none;background:rgba(5,2,10,${cfg.dim});`;
+    $('starterStepMaskBottom').style.cssText = `display:none;`;
+    $('starterStepMaskLeft').style.cssText = `display:none;`;
+    $('starterStepMaskRight').style.cssText = `display:none;`;
+  } else {
+    $('starterStepMaskTop').style.cssText = `left:${-bodyRect.left}px;top:0;width:${vw}px;height:${holeTop}px;position:absolute;pointer-events:none;background:rgba(5,2,10,${cfg.dim});`;
+    $('starterStepMaskBottom').style.cssText = `left:${-bodyRect.left}px;top:${holeBottom}px;width:${vw}px;height:${Math.max(0, vh - holeBottom)}px;position:absolute;pointer-events:none;background:rgba(5,2,10,${cfg.dim});`;
+    $('starterStepMaskLeft').style.cssText = `left:${-bodyRect.left}px;top:${holeTop}px;width:${holeLeft + bodyRect.left}px;height:${holeH}px;position:absolute;pointer-events:none;background:rgba(5,2,10,${cfg.dim});`;
+    $('starterStepMaskRight').style.cssText = `left:${holeRight}px;top:${holeTop}px;width:${Math.max(0, vw - bodyRect.left - holeRight)}px;height:${holeH}px;position:absolute;pointer-events:none;background:rgba(5,2,10,${cfg.dim});`;
+  }
+  // 对话框位置
+  let dlg = $('starterStepDialog');
+  let dlgW = 280;
+  let gap = 12;
+  let left, top;
+  if (cfg.place === 'bottomCenter') {
+    dlg.style.display = 'block';
+    let dlgH = dlg.offsetHeight || 120;
+    left = vw / 2 - dlgW / 2;
+    top = vh - dlgH - gap - 20;
+  } else if (cfg.place === 'right' && target) {
+    let r = target.getBoundingClientRect();
+    left = r.right + gap;
+    top = r.top;
+    if (left + dlgW > vw - gap) {
+      // 右侧放不下，放下方
+      left = r.left + r.width / 2 - dlgW / 2;
+      top = r.bottom + gap;
+    }
+  } else {
+    // below
+    if (target) {
+      let r = target.getBoundingClientRect();
+      left = r.left + r.width / 2 - dlgW / 2;
+      top = r.bottom + gap;
+      let dlgH = dlg.offsetHeight || 120;
+      if (top + dlgH > vh - gap) {
+        top = r.top - dlgH - gap;   // 下方放不下，放上方
+      }
+    } else {
+      left = vw / 2 - dlgW / 2;
+      top = vh / 2 - 60;
+    }
+  }
+  left = Math.max(gap, Math.min(vw - dlgW - gap, left));
+  top = Math.max(gap, top);
+  dlg.style.cssText = `left:${left}px;top:${top}px;position:fixed;background:#12081e;border:2px solid #6a3a9a;border-radius:12px;padding:16px;width:${dlgW}px;pointer-events:auto;z-index:373;display:${cfg.text ? 'block' : 'none'};`;
+}
+
+// ======新手引导 · 第三步：剧情操作提示======
+function showStarterStep3Tip() {
+  if (S.starterTutorialStep3Done || S.skipAllStarterTutorials) return;
+  starterStep3TipVisible = true;
+  let tip = $('starterStep3Tip');
+  tip.style.display = 'block';
+  layoutStarterStep3Tip();
+}
+
+function hideStarterStep3Tip() {
+  starterStep3TipVisible = false;
+  let tip = $('starterStep3Tip');
+  if (tip) tip.style.display = 'none';
+}
+
+function layoutStarterStep3Tip() {
+  if (!starterStep3TipVisible) return;
+  let box = $('storyBox');
+  let tip = $('starterStep3Tip');
+  if (!box || !tip) return;
+  let boxRect = box.getBoundingClientRect();
+  let tipRect = tip.getBoundingClientRect();
+  let vw = window.innerWidth;
+  let vh = window.innerHeight;
+  let tipW = tipRect.width || 200;
+  let tipH = tipRect.height || 140;
+  let gap = 8;
+  // 1. 优先右侧
+  let left = boxRect.right + gap;
+  let top = boxRect.top;
+  if (left + tipW <= vw - gap) {
+    // 右侧放得下
+  } else {
+    // 2. 右侧放不下 → 下方（水平居中）
+    left = boxRect.left + boxRect.width / 2 - tipW / 2;
+    top = boxRect.bottom + gap;
+    if (top + tipH > vh - gap) {
+      // 3. 下方也放不下 → 上方
+      top = boxRect.top - tipH - gap;
+      if (top < gap) {
+        // 4. 都放不下：兜底左上角
+        top = gap;
+        left = gap;
+      }
+    }
+  }
+  // 夹到视口内
+  left = Math.max(gap, Math.min(vw - tipW - gap, left));
+  top = Math.max(gap, Math.min(vh - tipH - gap, top));
+  tip.style.left = left + 'px';
+  tip.style.top = top + 'px';
+}
+
+// 打开教程（右上角按钮）
 function openTutorial() {
   $('btn-tutorial').classList.remove('blink');
   try {
@@ -5350,7 +8181,7 @@ function openTutorial() {
   showTutorial(currentTutorialId);
 }
 
-// 关闭教程
+// 关闭教程（右上角按钮）
 function closeTutorial() {
   $('tutorialOverlay').style.display = 'none';
   tutorialPaused = false;
@@ -5392,6 +8223,21 @@ function showTutorial(id) {
 
 // 绑定按钮
 $('btn-tutorial').onclick = openTutorial;
+$('starterStep1Confirm').onclick = () => {
+  S.starterTutorialStep1Seen = true;
+  S.starterTutorialProgress = 2;   // ★ 下一步是第2步
+  closeStarterStep1(false);
+  openStarterTutorial();
+};
+$('starterStep1Cancel').onclick = () => {
+  S.starterTutorialStep1Seen = true;
+  S.starterTutorialProgress = 10;   // ★ 取消第一步 = 不进行后续引导
+  closeStarterStep1(true);
+};
+$('starterStep3TipOk').onclick = () => {
+  S.starterTutorialStep3Done = true;
+  hideStarterStep3Tip();
+};
 $('tutorialClose').onclick = closeTutorial;
 
 // ============================================================
@@ -5737,6 +8583,11 @@ function startGame() {
 
   spawnMonster();
   log('厄凛娜斯睁开眼。白板。只有棘刺。');
+  // ★ 新档新手引导第一步
+  if (!S.starterTutorialStep1Seen && !S.skipAllStarterTutorials) {
+    S.starterTutorialProgress = 1;   // 第1步待做
+    showStarterStep1();
+  }
   log('目标：10^7 凄残币，然后进入伤残秘境。');
   log('提示：新存档默认休息模式。Tab 键可切换栏目。');
   // ★ 新存档：条目 1（战斗按钮）解锁
@@ -5749,6 +8600,7 @@ function startGame() {
   renderAchievementTab();
   renderOptionsTab();
   renderGoal();
+  initBattleSettings();   // ★ 5.11 绑定战斗设置开关
   initMusic(); // 初始化音乐
 
   // 加载本地剧情解锁状态
@@ -5799,11 +8651,10 @@ function checkStage3Complete() {
 }
 
 // 首次达到 1e7 时，自动切到升级 TAB 并提示
-let hasShown1e7Tip = false;
 function checkFirst1e7() {
-  if (hasShown1e7Tip) return;
+  if (S.shown1e7Tip) return;
   if (numCmp(S.money, numFrom(1e7)) >= 0) {
-    hasShown1e7Tip = true;
+    S.shown1e7Tip = true;
     log('★ 你已攒够 1×10^7 凄残币。请查看「升级」栏目。', 'hl');
     // 显示萌生7
     if (!S.disabilityUnlocked) {
@@ -5818,7 +8669,7 @@ let last = performance.now();
 function loop(now) {
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
-  if (gameStarted && !tutorialPaused) {
+  if (gameStarted && !tutorialPaused && !starterStep1Paused && !starterTutorialPaused && !starterStepPaused) {
     tick(dt);
     checkFirst1e7();
     checkStage3Complete();
