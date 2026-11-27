@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<title>厄凛娜斯的成神之路 · 5.0</title>
+<title>厄凛娜斯的成神之路 · 5.1</title>
 <style>
   /* ============================================================
      CSS 样式
@@ -103,9 +103,9 @@
     0%, 100% { background: #2a1040; border-color: #6a3a9a; color: #d8c8e8; }
     50% { background: #4a3a00; border-color: #ffcc00; color: #ffe566; }
   }
-  /* ★ 新手引导第5/8步：对应 TAB 闪烁（不加徽章） */
-  #tabbar button.starter-step-blink {
-    animation: tutorialBlink 2s ease-in-out infinite;
+  /* ★ 新手引导：对应按钮/TAB 闪烁（不加徽章） */
+  .starter-step-blink {
+    animation: tutorialBlink 2s ease-in-out infinite !important;
   }
   /* 教程按钮闪烁提示（循环） */
   #btn-tutorial.blink {
@@ -1111,7 +1111,7 @@
           </div>
           <div id="lvrow">
             <div class="lv-left">等级</div>
-            <div class="lv-mid">
+            <div class="lv-mid" id="lvMidRow">
               <button id="lvMinus">-</button>
               <input type="number" id="lvInput" min="1" max="1" value="1">
               <button id="lvPlus">+</button>
@@ -1644,6 +1644,11 @@
         <div id="tutorialContent" style="font-size:13px;color:#d8c8e8;line-height:1.8;white-space:pre-wrap;"></div>
       </div>
     </div>
+    <!-- ★ 新手引导回顾下栏 -->
+    <div id="starterReviewBar" style="width:90%;max-width:1000px;margin-top:12px;background:#12081e;border:1px solid #3a2050;border-radius:8px;padding:12px;max-height:20vh;overflow-y:auto;">
+      <div style="font-size:13px;color:#a87ad8;margin-bottom:8px;">回顾新手引导</div>
+      <div id="starterReviewList" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+    </div>
     <button id="tutorialClose" style="margin-top:16px;width:auto;padding:8px 32px;text-align:center;font-size:14px;">关闭</button>
   </div>
 
@@ -1705,6 +1710,10 @@
           <div style="font-size:12px;color:#b8a8c8;margin-top:10px;margin-bottom:6px;">性能优化</div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;font-size:12px;color:#d8c8e8;">
             <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="set-showDps" checked> 展示输出占比板块</label>
+          </div>
+          <div style="font-size:12px;color:#b8a8c8;margin-top:10px;margin-bottom:6px;">新手引导</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;font-size:12px;color:#d8c8e8;">
+            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="set-starter-tutorial-enabled" checked> 开启新手引导（关闭后不再自动弹出，可在教程下栏回顾）</label>
           </div>
         </div>
       </div>
@@ -1945,7 +1954,18 @@ const S = {
   starterTutorialStep1Seen: false,   // ★ 新手引导第一步是否已看过/取消
   starterTutorialStep2Done: false,   // ★ 新手引导第二步是否已完成/跳过
   starterTutorialStep3Done: false,   // ★ 新手引导第三步（剧情操作提示）是否已点“我知道了”
-  starterTutorialProgress: 4,        // ★ 新手引导 4–9 步的当前进度（4=第4步待做，10=全部完成
+  // ★ 新手引导进度（给下一代接班人）：
+  //   starterTutorialProgress = { part, step }
+  //     part: 1=第1部分·基础操作, 2=第2部分·怪物等级的小巧思, 0=未开始
+  //     step: 1..9（第1部分）/ 1..4（第2部分）/ 0=本部分已完成或跳过
+  //   例：{part:1,step:4} = 第1部分第4步；{part:2,step:0} = 第2部分已完成；{part:0,step:0} = 未开始
+  starterTutorialProgress: { part: 0, step: 0 },
+  // ★ 回顾引导进度（教程下栏触发）：{part,step}，{0,0}=不在回顾模式
+  reviewTutorialProgress: { part: 0, step: 0 },
+  // ★ 新手引导总开关（选项里可关；关闭时不自动弹，但不影响下栏回顾）
+  starterTutorialEnabled: true,
+  // ★ 各部分是否解锁（达到过触发条件就解锁，不管开关）
+  starterTutorialUnlocked: { part1: true, part2: false },
   skipAllStarterTutorials: false,    // ★ 是否跳过所有新手引导（不影响顶部教程按钮）
   t: 0,
   dead: false,
@@ -2956,16 +2976,16 @@ function switchTab(tabName) {
   refreshHints();
 
   // ★ 新手引导第5步：切到 upgrade TAB 即完成（upgrade 渲染在下面，但第6步全屏不依赖）
-  if (starterStepCurrent === 5 && tabName === 'upgrade') {
-    starterStepComplete(5);
+  if (starterStepCurrent.part === 1 && starterStepCurrent.step === 5 && tabName === 'upgrade') {
+    starterStepComplete(5, 1);
   }
 
   // 切过去时渲染对应 TAB
   if (tabName === 'options') renderOptionsTab();
   if (tabName === 'achievement') renderAchievementTab();
   // ★ 新手引导第8步：切到 achievement TAB 即完成（在 renderAchievementTab 之后，确保 #ach-11 已渲染）
-  if (starterStepCurrent === 8 && tabName === 'achievement') {
-    starterStepComplete(8);
+  if (starterStepCurrent.part === 1 && starterStepCurrent.step === 8 && tabName === 'achievement') {
+    starterStepComplete(8, 1);
   }
   if (tabName === 'upgrade') renderUpgradeTab();
   if (tabName === 'battle') renderBattle();
@@ -3461,8 +3481,8 @@ $('storyDone').onclick = () => {
   // ★ 剧情结束，新手引导第三步提示自动消失（不改 starterTutorialStep3Done）
   hideStarterStep3Tip();
   // ★ 第3步完成，锁定 TAB 和休息按钮，等待第4步（血量<30%）触发
-  if (!S.skipAllStarterTutorials && S.starterTutorialProgress === 3) {
-    S.starterTutorialProgress = 4;
+  if (!S.skipAllStarterTutorials && S.starterTutorialProgress.part === 1 && S.starterTutorialProgress.step === 3) {
+    S.starterTutorialProgress = { part: 1, step: 4 };
     starterStepLocked = true;
   }
   // ★ 清除闪烁
@@ -3619,8 +3639,8 @@ $('modeFight').onclick = () => {
 };
 $('modeRest').onclick = () => {
   if (starterStepLocked) return;   // 第3步完成~第4步触发前，锁休息
-  if (starterStepCurrent === 4) {
-    starterStepComplete(4);
+  if (starterStepCurrent.part === 1 && starterStepCurrent.step === 4) {
+    starterStepComplete(4, 1);
     setMode('rest');
     return;
   }
@@ -4317,9 +4337,18 @@ function tick(dt) {
   recalc();
 
   // ★ 新手引导第4步：第3步完成后，血量首次低于30%触发
-  if (starterStepLocked && S.starterTutorialProgress === 4 && S.curMaxHp > 0 && S.hp / S.curMaxHp < 0.3) {
+  if (starterStepLocked && S.starterTutorialProgress.part === 1 && S.starterTutorialProgress.step === 4 && S.curMaxHp > 0 && S.hp / S.curMaxHp < 0.3) {
     starterStepLocked = false;
-    showStarterStep(4);
+    showStarterStep(4, false, 1);
+  }
+  // ★ 第2部分解锁与触发
+  if (!S.starterTutorialUnlocked.part2 && numCmp(S.money, numFrom(3e5)) >= 0) {
+    S.starterTutorialUnlocked.part2 = true;
+    // 开关开启 + 第1部分已结束 + 不在回顾模式
+    if (S.starterTutorialEnabled && S.starterTutorialProgress.part === 1 && S.starterTutorialProgress.step === 0 && S.reviewTutorialProgress.part === 0) {
+      S.starterTutorialProgress = { part: 2, step: 1 };
+      showStarterStep(1, false, 2);
+    }
   }
 
   // ★ 邪莲之种
@@ -5404,6 +5433,14 @@ function initBattleSettings() {
       log(`输出占比板块：${sd.checked ? '展示' : '隐藏（性能优化）'}。`);
     };
   }
+  let ste = $('set-starter-tutorial-enabled');
+  if (ste) {
+    ste.checked = S.starterTutorialEnabled !== false;
+    ste.onchange = () => {
+      S.starterTutorialEnabled = ste.checked;
+      log(`新手引导：${ste.checked ? '开启' : '关闭（可在教程下栏回顾）'}。`);
+    };
+  }
 }
 function refreshAfterSettingsChange() {
   renderBattle();
@@ -5560,8 +5597,8 @@ function buy(idx) {
     log(`棘刺间隔重算：${S.interval.toFixed(3)}s（Lv.${n}）。`);
   }
   // ★ 新手引导第7步：买了萌生4 即完成
-  if (idx === 4 && starterStepCurrent === 7) {
-    starterStepComplete(7);
+  if (idx === 4 && starterStepCurrent.part === 1 && starterStepCurrent.step === 7) {
+    starterStepComplete(7, 1);
   }
   if (idx === 5) { S.firepower += 0.1; log('棘刺火力 +0.1。'); }
   if (idx === 6) { log(`快速休息 Lv.${S.lv[6]}。`); }
@@ -6587,6 +6624,10 @@ $('lvMinus').onclick = () => {
   let v = clampLvInput() - 1;
   if (v < 1) v = 1;
   $('lvInput').value = v;
+  // ★ 第2部分2-2完成
+  if (starterStepCurrent.part === 2 && starterStepCurrent.step === 2) {
+    starterStepComplete(2, 2);
+  }
 };
 
 $('lvPlus').onclick = () => {
@@ -6594,6 +6635,10 @@ $('lvPlus').onclick = () => {
   const lvCap = Math.max(1, S.maxBeaten + 1);
   if (v > lvCap) v = lvCap;
   $('lvInput').value = v;
+  // ★ 第2部分2-2完成
+  if (starterStepCurrent.part === 2 && starterStepCurrent.step === 2) {
+    starterStepComplete(2, 2);
+  }
 };
 
 $('lvApply').onclick = () => {
@@ -6605,6 +6650,10 @@ $('lvApply').onclick = () => {
   spawnMonster();
   log(`切换到 Lv.${v} 怪物。`, 'hl');
   renderBattle();
+  // ★ 第2部分2-3完成
+  if (starterStepCurrent.part === 2 && starterStepCurrent.step === 3) {
+    starterStepComplete(3, 2);
+  }
 };
 
 $('lvInput').onchange = () => { clampLvInput(); };
@@ -6792,7 +6841,10 @@ function serialize() {
     starterTutorialStep1Seen: S.starterTutorialStep1Seen,
     starterTutorialStep2Done: S.starterTutorialStep2Done,
     starterTutorialStep3Done: S.starterTutorialStep3Done,
-    starterTutorialProgress: S.starterTutorialProgress,
+    starterTutorialProgress: { part: S.starterTutorialProgress.part, step: S.starterTutorialProgress.step },
+    reviewTutorialProgress: { part: S.reviewTutorialProgress.part, step: S.reviewTutorialProgress.step },
+    starterTutorialEnabled: S.starterTutorialEnabled,
+    starterTutorialUnlocked: { ...S.starterTutorialUnlocked },
     skipAllStarterTutorials: S.skipAllStarterTutorials,
     storyUnlocked: { ...S.storyUnlocked },
     autoSaveInterval: S.autoSaveInterval,
@@ -7043,7 +7095,20 @@ function deserialize(data) {
   S.starterTutorialStep1Seen = data.starterTutorialStep1Seen !== undefined ? data.starterTutorialStep1Seen : true;
   S.starterTutorialStep2Done = data.starterTutorialStep2Done !== undefined ? data.starterTutorialStep2Done : true;
   S.starterTutorialStep3Done = data.starterTutorialStep3Done !== undefined ? data.starterTutorialStep3Done : true;
-  S.starterTutorialProgress = data.starterTutorialProgress !== undefined ? data.starterTutorialProgress : 10;
+  // ★ 旧档 starterTutorialProgress 是数字，迁移到 {part,step}
+  if (data.starterTutorialProgress && typeof data.starterTutorialProgress === 'object') {
+    S.starterTutorialProgress = { part: data.starterTutorialProgress.part || 0, step: data.starterTutorialProgress.step || 0 };
+  } else if (typeof data.starterTutorialProgress === 'number') {
+    let p = data.starterTutorialProgress;
+    if (p >= 1 && p <= 9) S.starterTutorialProgress = { part: 1, step: p };
+    else if (p >= 10 && p <= 13) S.starterTutorialProgress = { part: 2, step: p - 9 };
+    else S.starterTutorialProgress = { part: 2, step: 0 };   // 10/14 等旧值视为全部完成
+  } else {
+    S.starterTutorialProgress = { part: 2, step: 0 };   // 旧档无字段，视为全部完成
+  }
+  S.reviewTutorialProgress = data.reviewTutorialProgress ? { part: data.reviewTutorialProgress.part || 0, step: data.reviewTutorialProgress.step || 0 } : { part: 0, step: 0 };
+  S.starterTutorialEnabled = data.starterTutorialEnabled !== undefined ? data.starterTutorialEnabled : true;
+  S.starterTutorialUnlocked = data.starterTutorialUnlocked ? { part1: true, part2: false, ...data.starterTutorialUnlocked } : { part1: true, part2: false };
   S.skipAllStarterTutorials = data.skipAllStarterTutorials || false;
   if (S.disabilityLv >= 100) S.tutorial8Unlocked = true;
   if (S.lvXie[6] >= 1) S.tutorial10Unlocked = true;
@@ -7797,7 +7862,7 @@ let starterStep3TipVisible = false;    // 第三步提示是否正在显示
 let starterStepLocked = false;         // 第3步完成~第4步触发前，锁定 TAB 和休息按钮
 let starterStepPaused = false;         // 第4–9步引导暂停
 let starterStepClickHandler = null;    // 第4–9步捕获阶段点击拦截 handler
-let starterStepCurrent = 0;            // 当前正在显示的步（4–9，0=无）
+let starterStepCurrent = { part: 0, step: 0 };   // 当前正在显示的步（{part,step}，{0,0}=无）
 let currentTutorialId = 0;
 
 // 新手引导（starter tutorial）
@@ -7805,7 +7870,6 @@ let currentTutorialId = 0;
 function showStarterStep1() {
   if (S.starterTutorialStep1Seen || S.skipAllStarterTutorials) return;
   starterStep1Paused = true;
-  if (S.mode !== 'rest') setMode('rest');
   $('starterStep1Overlay').style.display = 'flex';
 }
 
@@ -7828,6 +7892,7 @@ function openStarterTutorial() {
   $('tutorialOverlay').style.display = 'flex';
   currentTutorialId = 1;   // 固定“战斗”教程
   renderTutorialList();
+  renderStarterReviewList();
   showTutorial(1);
   // 关闭按钮临时改为 closeStarterTutorial
   $('tutorialClose').onclick = closeStarterTutorial;
@@ -7837,9 +7902,9 @@ function closeStarterTutorial() {
   $('tutorialOverlay').style.display = 'none';
   starterTutorialPaused = false;
   $('tutorialClose').onclick = closeTutorial;   // 恢复
-  // ★ 第2步：教程关闭后进入引导（由 starterTutorialProgress 判断）
-  if (S.starterTutorialProgress === 2 && !S.skipAllStarterTutorials) {
-    showStarterStep(2);
+  // ★ 第2步：教程关闭后进入引导
+  if (S.starterTutorialProgress.part === 1 && S.starterTutorialProgress.step === 2 && !S.skipAllStarterTutorials) {
+    showStarterStep(2, false, 1);
   }
 }
 
@@ -7852,106 +7917,182 @@ function starterStep2ClickInterceptor(e) {
 }
 
 // ======新手引导 · 第4–9步（统一遮罩 + 对话框）======
+// ★ 新手引导编号映射：{part,step} → "1-4" / "2-3"
+function starterStepLabel(part, step) {
+  if (!part || !step) return '';
+  return `${part}-${step}`;
+}
+// ★ 当前进度属于哪一部分
+function starterPartOf(prog) {
+  return prog && prog.part ? prog.part : 0;
+}
+
 const STARTER_STEP_CONFIG = {
+  1: {
+    2: {
+      targetId: 'modeFight',
+      text: '点击“战斗”按钮开始我的成长计划~',
+      buttons: ['skipPart', 'skipAll'],
+      dim: 0.85,
+      place: 'below',
+      special: 'modeFight',
+    },
+    4: {
+      targetId: 'modeRest',
+      text: '啊呀！我要撑不住了！点击“休息”切换到休息模式，我会缓慢恢复生命值。但是……怪物也很聪明，他们也会休息。总之你认为我快撑不住的时候就赶紧让我休息就对了。',
+      buttons: ['skipPart', 'skipAll'],
+      dim: 0.85,
+      place: 'below',
+      blinkTargets: ['modeRest'],
+    },
+    5: {
+      targetId: 'tabbtn-upgrade',
+      text: '点击这里切换至升级界面',
+      buttons: ['skipPart', 'skipAll'],
+      dim: 0.85,
+      place: 'below',
+      autoCompleteOnTab: 'upgrade',
+      blinkTargets: ['tabbtn-upgrade'],
+    },
+    6: {
+      targetId: null,
+      text: '这里是你已经解锁的全部升级，已经按照阶段分好类了',
+      buttons: ['next', 'skipPart', 'skipAll'],
+      dim: 0.10,
+      place: 'bottomCenter',
+    },
+    7: {
+      targetId: 'up4',
+      text: '我帮你算好了，这个升级最好，点它购买！',
+      buttons: ['skipPart', 'skipAll'],
+      dim: 0.85,
+      place: 'right',
+      autoCompleteOnBuy4: true,
+      blinkTargets: ['up4'],   // 动态：showStarterStep 里按 S.disabilityUnlocked 换成 up4b
+    },
+    8: {
+      targetId: 'tabbtn-achievement',
+      text: '开局似乎就完成了一个成就！点此查看你完成了什么',
+      buttons: ['skipPart', 'skipAll'],
+      dim: 0.85,
+      place: 'below',
+      autoCompleteOnTab: 'achievement',
+      blinkTargets: ['tabbtn-achievement'],
+    },
+    9: {
+      targetId: 'ach-11',
+      text: '原来还有开局成就~放心，这些凄残币用于刚才的升级了。我不骗你，这是开局最优解，你一定会谢谢我的',
+      buttons: ['ok', 'skipPart', 'skipAll'],
+      dim: 0.10,
+      place: 'below',
+    },
+  },
   2: {
-    targetId: 'modeFight',
-    text: '点击“战斗”按钮开始我的成长计划~',
-    buttons: ['skipAll'],
-    dim: 0.85,
-    place: 'below',
-    special: 'modeFight',   // ★ 第2步特殊：点洞目标后要 setMode('fight')
+    1: {
+      targetId: null,
+      text: '看来你已经小有收获了。我教你点实用技巧。看到怪物等级的调整按钮了么？你可以调整敌人的等级来选择打更弱的怪物或者收益更高的怪物。',
+      buttons: ['next', 'skipPart', 'skipAll'],
+      dim: 0.10,
+      place: 'bottomCenter',
+      blinkTargets: ['lvMinus', 'lvPlus'],
+    },
+    2: {
+      targetId: 'lvMidRow',
+      text: '点击“+”或“-”调整等级',
+      buttons: ['skipPart', 'skipAll'],
+      dim: 0.85,
+      place: 'below',
+      blinkTargets: ['lvMinus', 'lvPlus'],
+    },
+    3: {
+      targetId: 'lvApply',
+      text: '点击“确定”设置等级',
+      buttons: ['skipPart', 'skipAll'],
+      dim: 0.85,
+      place: 'below',
+      blinkTargets: ['lvApply'],
+    },
+    4: {
+      targetId: null,
+      text: '告诉你个小技巧，如果想重置战斗，在休息模式下（最好），点“+”、“确定”、“-”、“确定”能重置战斗，当然，按“-”、“确定”、“+”、“确定”也能达到相同的效果。',
+      buttons: ['ok', 'skipPart', 'skipAll'],
+      dim: 0.10,
+      place: 'bottomCenter',
+    },
   },
-  4: {
-    targetId: 'modeRest',
-    text: '啊呀！我要撑不住了！点击“休息”切换到休息模式，我会缓慢恢复生命值。但是……怪物也很聪明，他们也会休息。总之你认为我快撑不住的时候就赶紧让我休息就对了。',
-    buttons: ['skipAll'],
-    dim: 0.85,
-    place: 'below',   // 提示框在洞下方
-  },
-  5: {
-    targetId: 'tabbtn-upgrade',
-    text: '点击这里切换至升级界面',
-    buttons: [],
-    dim: 0.85,
-    place: 'below',
-    autoCompleteOnTab: 'upgrade',   // 切到该 TAB 即完成
-  },
-  6: {
-    targetId: null,   // 全屏，无洞
-    text: '这里是你已经解锁的全部升级，已经按照阶段分好类了',
-    buttons: ['next', 'skipAll'],
-    dim: 0.10,
-    place: 'bottomCenter',   // 屏幕正下方
-  },
-  7: {
-    targetId: 'up4',   // 动态：showStarterStep 里按 S.disabilityUnlocked 选 up4b
-    text: '我帮你算好了，这个升级最好，点它购买！',
-    buttons: ['skipAll'],
-    dim: 0.85,
-    place: 'right',   // 洞正右方，放不下放下方
-    autoCompleteOnBuy4: true,
-  },
-  8: {
-    targetId: 'tabbtn-achievement',
-    text: '开局似乎就完成了一个成就！点此查看你完成了什么',
-    buttons: ['skipAll'],
-    dim: 0.85,
-    place: 'below',
-    autoCompleteOnTab: 'achievement',
-  },
-  9: {
-    targetId: 'ach-11',
-    text: '原来还有开局成就~放心，这些凄残币用于刚才的升级了。我不骗你，这是开局最优解，你一定会谢谢我的',
-    buttons: ['ok', 'skipAll'],
-    dim: 0.10,
-    place: 'below',
-  },
-  // ★ 加第10步时在这里加 10: { targetId: '...', text: '...', buttons: [...], dim: ..., place: '...' },
+  // ★ 加第3部分时在这里加 3: { 1: {...}, 2: {...} },
 };
 
 function confirmSkipAllStarter() {
   if (confirm('确定以后不再提示新手引导？顶部教程按钮仍然可以查看教程。')) {
     S.skipAllStarterTutorials = true;
-    S.starterTutorialProgress = 10;
+    S.starterTutorialProgress = { part: 2, step: 0 };
+    S.reviewTutorialProgress = { part: 0, step: 0 };
     closeStarterStep();
   }
 }
 
-function showStarterStep(step) {
-  let cfg = STARTER_STEP_CONFIG[step];
-  // ★ 第7步：新档单栏用 up4，已解锁伤残秘境用 up4b
-  if (step === 7) {
-    cfg = Object.assign({}, cfg, { targetId: S.disabilityUnlocked ? 'up4b' : 'up4' });
-  }
+function showStarterStep(step, fromReview, part) {
+  if (!part) part = starterPartOf(fromReview ? S.reviewTutorialProgress : S.starterTutorialProgress);
+  let cfg = STARTER_STEP_CONFIG[part] && STARTER_STEP_CONFIG[part][step];
   if (!cfg) return;
-  starterStepCurrent = step;
+  // ★ 第7步：动态选 up4/up4b
+  if (part === 1 && step === 7) {
+    cfg = Object.assign({}, cfg, {
+      targetId: S.disabilityUnlocked ? 'up4b' : 'up4',
+      blinkTargets: [S.disabilityUnlocked ? 'up4b' : 'up4'],
+    });
+  }
+  // ★ 回顾模式：第1部分第4步的文案替换（正常模式是“撑不住了”，回顾模式更简洁）
+  if (fromReview && part === 1 && step === 4) {
+    cfg = Object.assign({}, cfg, {
+      text: '如果我血线变低了，点“休息”让我恢复一下。',
+    });
+  }
+  // ★ 开关检查（回顾模式不受开关限制）
+  if (!fromReview && !S.starterTutorialEnabled) return;
+
+  // ★ 只在“进入第1/2部分的首步”时切到战斗 TAB，避免当前 TAB 不是战斗时目标元素不可见导致黑屏
+  //   第1部分首步：1-2（1-1 是独立弹窗，不经过这里）
+  //   第2部分首步：2-1
+  let isFirstStep = (part === 1 && step === 2) || (part === 2 && step === 1);
+  if (isFirstStep && currentTab !== 'battle') {
+    // 临时清空当前步，避免 switchTab 误触发第5/8步完成
+    let savedCurrent = starterStepCurrent;
+    starterStepCurrent = { part: 0, step: 0 };
+    switchTab('battle');
+    starterStepCurrent = savedCurrent;
+  }
+  starterStepCurrent = { part, step };
   starterStepPaused = true;
-  if (S.mode !== 'rest') setMode('rest');
   $('starterStepOverlay').style.display = 'block';
-  document.body.style.overflow = 'hidden';
-  // 提示框内容
   $('starterStepDialogText').textContent = cfg.text;
   // 按钮
   let btnBox = $('starterStepDialogButtons');
   btnBox.innerHTML = '';
-  for (let b of cfg.buttons) {
+  for (let b of (cfg.buttons || [])) {
     let btn = document.createElement('button');
     btn.style.cssText = 'flex:1;text-align:center;font-size:12px;padding:6px 4px;';
     if (b === 'next') {
       btn.textContent = '下一步';
       btn.style.cssText += 'background:#0d3d0d;border-color:#199B19;color:#6ad58a;';
-      btn.onclick = () => { starterStepComplete(step); };
+      btn.onclick = () => { starterStepComplete(step, part); };
     } else if (b === 'ok') {
       btn.textContent = '我知道了';
       btn.style.cssText += 'background:#2a1040;border-color:#6a3a9a;color:#d8c8e8;';
-      btn.onclick = () => { starterStepComplete(step); };
+      btn.onclick = () => { starterStepComplete(step, part); };
+    } else if (b === 'skipPart') {
+      btn.textContent = '跳过本部分';
+      btn.style.cssText += 'background:#2a1040;border-color:#6a3a9a;color:#d8c8e8;';
+      btn.onclick = () => { skipStarterPart(); };
     } else if (b === 'skipAll') {
-      btn.textContent = '跳过全部教程';
+      btn.textContent = '跳过全部引导';
       btn.style.cssText += 'background:#4a0d0d;border-color:#8a2a2a;color:#ff8888;';
       btn.onclick = () => {
         if (confirm('确定以后不再提示新手引导？顶部教程按钮仍然可以查看教程。')) {
           S.skipAllStarterTutorials = true;
-          S.starterTutorialProgress = 10;
+          S.starterTutorialProgress = { part: 2, step: 0 };
+          S.reviewTutorialProgress = { part: 0, step: 0 };
           closeStarterStep();
         }
       };
@@ -7959,61 +8100,56 @@ function showStarterStep(step) {
     btnBox.appendChild(btn);
   }
   $('starterStepDialog').style.display = cfg.text ? 'block' : 'none';
-  $('starterStepDialogButtons').style.display = cfg.buttons.length > 0 ? 'flex' : 'none';
+  $('starterStepDialogButtons').style.display = (cfg.buttons && cfg.buttons.length > 0) ? 'flex' : 'none';
   // 遮罩透明度
   for (let id of ['starterStepMaskTop', 'starterStepMaskBottom', 'starterStepMaskLeft', 'starterStepMaskRight']) {
     $(id).style.background = `rgba(5,2,10,${cfg.dim})`;
   }
+  // 闪黄
+  let blinkIds = cfg.blinkTargets || [];
+  for (let id of blinkIds) {
+    let el = $(id);
+    if (el) el.classList.add('starter-step-blink');
+  }
   // 定位
   layoutStarterStep();
-  // ★ 第5/8步：对应 TAB 按钮闪烁（只闪，不加徽章）
-  if (step === 5) {
-    let btn = $('tabbtn-upgrade');
-    if (btn) btn.classList.add('starter-step-blink');
-  }
-  if (step === 8) {
-    let btn = $('tabbtn-achievement');
-    if (btn) btn.classList.add('starter-step-blink');
-  }
   // 捕获拦截
   starterStepClickHandler = starterStepClickInterceptor;
   document.addEventListener('click', starterStepClickHandler, true);
   window.addEventListener('resize', layoutStarterStep);
+  document.body.style.overflow = 'hidden';
 }
 
 function closeStarterStep() {
-  starterStepCurrent = 0;
+  starterStepCurrent = { part: 0, step: 0 };
   starterStepPaused = false;
   $('starterStepOverlay').style.display = 'none';
-  document.body.style.overflow = '';
   if (starterStepClickHandler) {
     document.removeEventListener('click', starterStepClickHandler, true);
     starterStepClickHandler = null;
   }
   window.removeEventListener('resize', layoutStarterStep);
-  // ★ 移除 TAB 闪烁
-  let btn5 = $('tabbtn-upgrade');
-  if (btn5) btn5.classList.remove('starter-step-blink');
-  let btn8 = $('tabbtn-achievement');
-  if (btn8) btn8.classList.remove('starter-step-blink');
+  document.body.style.overflow = '';
+  // 清理闪黄
+  for (let id of ['lvMinus', 'lvPlus', 'lvApply', 'tabbtn-upgrade', 'tabbtn-achievement', 'modeRest', 'up4', 'up4b']) {
+    let el = $(id);
+    if (el) el.classList.remove('starter-step-blink');
+  }
 }
 
 // 捕获阶段点击拦截：白名单放行，其他拦截
 function starterStepClickInterceptor(e) {
-  if (!starterStepCurrent) return;
-  let cfg = STARTER_STEP_CONFIG[starterStepCurrent];
+  if (!starterStepCurrent.part) return;
+  let cfg = STARTER_STEP_CONFIG[starterStepCurrent.part] && STARTER_STEP_CONFIG[starterStepCurrent.part][starterStepCurrent.step];
   if (!cfg) return;
   let target = cfg.targetId ? $(cfg.targetId) : null;
-  // 对话框内的点击放行（跳过/下一步/我知道了）
   if (e.target.closest('#starterStepDialog')) return;
-  // 洞目标放行
   if (target && (e.target === target || target.contains(e.target))) {
-    // ★ 第2步特殊：点战斗按钮时，先关引导再 setMode('fight')，避免剧情弹窗和引导遮罩叠在一起
     if (cfg.special === 'modeFight') {
       e.preventDefault();
       e.stopPropagation();
       markHintSeen(1);
-      starterStepComplete(2);
+      starterStepComplete(2, 1);
       setMode('fight');
     }
     return;
@@ -8022,28 +8158,106 @@ function starterStepClickInterceptor(e) {
   e.stopPropagation();
 }
 
+// ★ 跳过当前部分（回顾模式直接结束回顾；正常模式进入下一部分或结束）
+function skipStarterPart() {
+  let isReview = S.reviewTutorialProgress.part !== 0;
+  if (isReview) {
+    S.reviewTutorialProgress = { part: 0, step: 0 };
+    closeStarterStep();
+    return;
+  }
+  let part = S.starterTutorialProgress.part;
+  if (part === 1) {
+    if (S.starterTutorialUnlocked.part2) {
+      S.starterTutorialProgress = { part: 2, step: 1 };
+      closeStarterStep();
+      showStarterStep(1, false, 2);
+    } else {
+      S.starterTutorialProgress = { part: 1, step: 0 };
+      closeStarterStep();
+    }
+  } else if (part === 2) {
+    S.starterTutorialProgress = { part: 2, step: 0 };
+    closeStarterStep();
+  }
+}
+
+// ★ 从教程下栏回顾新手引导
+function startStarterFromReview(part) {
+  // 正常引导进行中，不允许回顾
+  if (S.starterTutorialProgress.part !== 0 && S.starterTutorialProgress.step !== 0) {
+    alert('当前有引导进行中，请先完成或跳过当前引导。');
+    return;
+  }
+  closeTutorial();
+  if (part === 1) {
+    // ★ 回顾第1部分：从1-2开始（1-1是独立弹窗，不在配置里）
+    S.reviewTutorialProgress = { part: 1, step: 2 };
+    showStarterStep(2, true, 1);
+  } else {
+    S.reviewTutorialProgress = { part: part, step: 1 };
+    showStarterStep(1, true, part);
+  }
+}
+
 // 当前步完成，触发下一步
-// ★ 接口：加第10步时，在下面加 else if (step === 9) { showStarterStep(10); }
-function starterStepComplete(step) {
+// ★ 接口：加第3部分时，在下面加 else if (part === 2 && step === 4) { showStarterStep(1, false, 3); }
+function starterStepComplete(step, part) {
+  let isReview = S.reviewTutorialProgress.part !== 0;
   closeStarterStep();
-  S.starterTutorialProgress = step + 1;
+  // 写进度
+  if (isReview) {
+    S.reviewTutorialProgress = { part: part, step: step + 1 };
+  } else {
+    S.starterTutorialProgress = { part: part, step: step + 1 };
+  }
   // 触发下一步
-  if (step === 2) { /* 第3步由剧情触发（playStory 里的 showStarterStep3Tip），这里不触发 */ }
-  else if (step === 4) { starterStepLocked = false; showStarterStep(5); }
-  else if (step === 5) { showStarterStep(6); }
-  else if (step === 6) { showStarterStep(7); }
-  else if (step === 7) { showStarterStep(8); }
-  else if (step === 8) { showStarterStep(9); }
-  // ★ 第9步完成后，当前没有第10步；以后加第10步时在这里加 else if (step === 9) { showStarterStep(10); }
+  if (part === 1) {
+    if (step === 2) {
+      // ★ 回顾模式：跳过第3步（剧情），直接进第4步；正常模式：第3步由剧情触发
+      if (isReview) {
+        S.reviewTutorialProgress = { part: 1, step: 4 };
+        showStarterStep(4, true, 1);
+      }
+    }
+    else if (step === 4) { starterStepLocked = false; showStarterStep(5, isReview, 1); }
+    else if (step === 5) { showStarterStep(6, isReview, 1); }
+    else if (step === 6) {
+      // ★ 回顾模式：跳过第7步（购买），直接进第8步；正常模式：进第7步
+      if (isReview) {
+        S.reviewTutorialProgress = { part: 1, step: 8 };
+        showStarterStep(8, true, 1);
+      } else {
+        showStarterStep(7, isReview, 1);
+      }
+    }
+    else if (step === 7) { showStarterStep(8, isReview, 1); }
+    else if (step === 8) { showStarterStep(9, isReview, 1); }
+    else if (step === 9) {
+      if (isReview) { S.reviewTutorialProgress = { part: 0, step: 0 }; }
+      else { S.starterTutorialProgress = { part: 1, step: 0 }; }
+    }
+  } else if (part === 2) {
+    if (step === 1) { showStarterStep(2, isReview, 2); }
+    else if (step === 2) { showStarterStep(3, isReview, 2); }
+    else if (step === 3) { showStarterStep(4, isReview, 2); }
+    else if (step === 4) {
+      // 第2部分结束
+      if (isReview) { S.reviewTutorialProgress = { part: 0, step: 0 }; }
+      else { S.starterTutorialProgress = { part: 2, step: 0 }; }
+    }
+  }
 }
 
 // 定位：和 layoutStarterStep2 同思路，洞目标由当前步决定
 function layoutStarterStep() {
-  let cfg = STARTER_STEP_CONFIG[starterStepCurrent];
-  if (starterStepCurrent === 7) {
+  if (!starterStepCurrent.part) return;
+  let cfg = STARTER_STEP_CONFIG[starterStepCurrent.part] && STARTER_STEP_CONFIG[starterStepCurrent.part][starterStepCurrent.step];
+  if (!cfg) return;
+  // ★ 第7步动态 target
+  if (starterStepCurrent.part === 1 && starterStepCurrent.step === 7) {
     cfg = Object.assign({}, cfg, { targetId: S.disabilityUnlocked ? 'up4b' : 'up4' });
   }
-  if (!cfg) return;
   let bodyEl = document.body;
   let bodyRect = bodyEl.getBoundingClientRect();
   let target = cfg.targetId ? $(cfg.targetId) : null;
@@ -8178,6 +8392,7 @@ function openTutorial() {
   tutorialPaused = true;
   $('tutorialOverlay').style.display = 'flex';
   renderTutorialList();
+  renderStarterReviewList();
   showTutorial(currentTutorialId);
 }
 
@@ -8209,6 +8424,26 @@ function renderTutorialList() {
   });
 }
 
+// ★ 渲染新手引导回顾列表
+function renderStarterReviewList() {
+  let list = $('starterReviewList');
+  if (!list) return;
+  let html = '';
+  if (S.starterTutorialUnlocked.part1) {
+    html += `<div class="starter-review-item" data-part="1" style="background:#0a0610;border:1px solid #2a1540;border-radius:6px;padding:8px 12px;font-size:12px;color:#b8a8c8;cursor:pointer;">第1部分 · 基础操作</div>`;
+  }
+  if (S.starterTutorialUnlocked.part2) {
+    html += `<div class="starter-review-item" data-part="2" style="background:#0a0610;border:1px solid #2a1540;border-radius:6px;padding:8px 12px;font-size:12px;color:#b8a8c8;cursor:pointer;">第2部分 · 怪物等级的小巧思</div>`;
+  }
+  list.innerHTML = html;
+  list.querySelectorAll('.starter-review-item').forEach(el => {
+    el.onclick = () => {
+      let part = parseInt(el.dataset.part, 10);
+      startStarterFromReview(part);
+    };
+  });
+}
+
 // 显示指定教程
 function showTutorial(id) {
   const t = TUTORIAL_DATA.find(x => x.id === id);
@@ -8225,13 +8460,13 @@ function showTutorial(id) {
 $('btn-tutorial').onclick = openTutorial;
 $('starterStep1Confirm').onclick = () => {
   S.starterTutorialStep1Seen = true;
-  S.starterTutorialProgress = 2;   // ★ 下一步是第2步
+  S.starterTutorialProgress = { part: 1, step: 2 };
   closeStarterStep1(false);
   openStarterTutorial();
 };
 $('starterStep1Cancel').onclick = () => {
   S.starterTutorialStep1Seen = true;
-  S.starterTutorialProgress = 10;   // ★ 取消第一步 = 不进行后续引导
+  S.starterTutorialProgress = { part: 2, step: 0 };   // 取消 = 全部结束
   closeStarterStep1(true);
 };
 $('starterStep3TipOk').onclick = () => {
@@ -8585,7 +8820,7 @@ function startGame() {
   log('厄凛娜斯睁开眼。白板。只有棘刺。');
   // ★ 新档新手引导第一步
   if (!S.starterTutorialStep1Seen && !S.skipAllStarterTutorials) {
-    S.starterTutorialProgress = 1;   // 第1步待做
+    S.starterTutorialProgress = { part: 1, step: 1 };
     showStarterStep1();
   }
   log('目标：10^7 凄残币，然后进入伤残秘境。');
